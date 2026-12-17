@@ -1,0 +1,618 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#0b1120" />
+  <title>Korona Gór Polskich – Dziennik</title>
+  <link rel="manifest" href="manifest.webmanifest" />
+  <link rel="apple-touch-icon" href="apple-touch-icon.png" />
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+  <link rel="stylesheet" href="css/app.css" />
+</head>
+<body class="bg-slate-925 text-slate-100 min-h-screen antialiased selection:bg-emerald-500 selection:text-slate-950">
+<a href="#main" class="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-[100] focus:bg-emerald-500 focus:text-slate-950 focus:px-3 focus:py-2 focus:rounded-lg">Przejdź do treści</a>
+<div id="storageBanner" role="alert" class="hidden bg-amber-500/15 border-b border-amber-500/40 text-amber-300 text-xs px-4 py-2 text-center"></div>
+<section id="authScreen" class="hidden min-h-screen flex items-start sm:items-center justify-center px-4 py-10" aria-labelledby="authTitle">
+  <div class="w-full max-w-md">
+    <div class="text-center mb-6">
+      <div class="mx-auto w-14 h-14 rounded-2xl bg-gradient-to-br from-emerald-500 to-teal-700 flex items-center justify-center shadow-lg font-black text-slate-950 text-xl select-none" aria-hidden="true">28</div>
+      <h1 id="authTitle" class="mt-3 text-2xl font-extrabold text-slate-50">Korona Gór Polskich</h1>
+      <p class="text-sm text-slate-400">Dziennik zdobywców</p>
+    </div>
+    <div class="panel-dlg p-5 space-y-4">
+      <div class="flex bg-slate-800 rounded-xl p-1" role="tablist" aria-label="Logowanie lub nowe konto">
+        <button type="button" role="tab" id="authTabLogin" aria-selected="true" aria-controls="loginForm" onclick="setAuthTab('login')" class="flex-1 min-h-[44px] rounded-lg text-sm font-bold auth-tab">Logowanie</button>
+        <button type="button" role="tab" id="authTabRegister" aria-selected="false" aria-controls="registerForm" tabindex="-1" onclick="setAuthTab('register')" class="flex-1 min-h-[44px] rounded-lg text-sm font-bold auth-tab">Nowe konto</button>
+      </div>
+      <p id="authMsg" class="hidden text-sm rounded-xl px-3 py-2" role="alert"></p>
+      <form id="loginForm" class="space-y-3" onsubmit="submitLogin(event)">
+        <div><label for="loginInput" class="lbl">Login</label><input id="loginInput" class="field" autocomplete="username" autocapitalize="none" spellcheck="false" required maxlength="30" /></div>
+        <div><label for="passwordInput" class="lbl">Hasło</label><input id="passwordInput" type="password" class="field" autocomplete="current-password" required maxlength="200" /></div>
+        <button type="submit" id="loginBtn" class="btn btn-primary w-full">Zaloguj się</button>
+      </form>
+      <form id="registerForm" class="hidden space-y-3" onsubmit="submitRegister(event)">
+        <div>
+          <label for="teamCodeInput" class="lbl">Kod ekipy</label>
+          <div class="flex gap-2">
+            <input id="teamCodeInput" type="password" class="field flex-1" autocomplete="off" required />
+            <button type="button" onclick="loadDiariesForRegister()" class="btn btn-secondary">Dalej</button>
+          </div>
+          <p class="text-xs text-slate-400 mt-1">Kod dostaniesz od osoby, która prowadzi dziennik ekipy.</p>
+        </div>
+        <fieldset id="registerDetails" class="hidden space-y-3">
+          <legend class="sr-only">Dane konta</legend>
+          <div id="claimBox" class="hidden">
+            <label for="claimSelect" class="lbl">Twój dziennik</label>
+            <select id="claimSelect" class="field" onchange="updateRegisterMode()"></select>
+          </div>
+          <div id="newDiaryBox" class="grid grid-cols-[1fr_auto] gap-2 items-end">
+            <div><label for="regNameInput" class="lbl">Imię lub pseudonim</label><input id="regNameInput" class="field" maxlength="40" /></div>
+            <div><label for="regColorInput" class="sr-only">Kolor</label><input id="regColorInput" type="color" value="#10b981" class="w-11 h-11 bg-slate-950 border border-slate-800 rounded-xl p-1" title="Kolor w ekipie" /></div>
+          </div>
+          <div><label for="regLoginInput" class="lbl">Login</label><input id="regLoginInput" class="field" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="30" />
+            <p class="text-xs text-slate-400 mt-1">3–30 znaków: małe litery bez polskich znaków, cyfry, kropka, myślnik.</p></div>
+          <div><label for="regPasswordInput" class="lbl">Hasło (min. 8 znaków)</label><input id="regPasswordInput" type="password" class="field" autocomplete="new-password" maxlength="200" /></div>
+          <div><label for="regPassword2Input" class="lbl">Powtórz hasło</label><input id="regPassword2Input" type="password" class="field" autocomplete="new-password" maxlength="200" /></div>
+          <button type="submit" id="registerBtn" class="btn btn-primary w-full">Załóż konto</button>
+        </fieldset>
+      </form>
+      <details id="serverSettings" class="hidden text-xs text-slate-400 pt-1">
+        <summary class="min-h-[36px] inline-flex items-center">Ustawienia serwera</summary>
+        <div class="mt-2 space-y-2">
+          <label for="serverUrlInput" class="lbl">Adres serwera</label>
+          <input id="serverUrlInput" type="url" class="field text-xs" autocomplete="off" />
+          <button type="button" onclick="saveServerUrl()" class="btn btn-secondary">Zapisz adres</button>
+        </div>
+      </details>
+    </div>
+  </div>
+</section>
+<div id="appShell" class="hidden app-shell">
+<nav id="appNav" class="app-nav" aria-label="Główne sekcje">
+  <div class="nav-brand"><span class="brand-logo" aria-hidden="true">28</span><span>Korona Gór Polskich</span></div>
+  <button type="button" class="nav-item" data-view="szczyty" aria-current="page"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M3 20l6-11 4 6 3-4 5 9z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg><span>Szczyty</span></button>
+  <button type="button" class="nav-item" data-view="mapa"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M12 21s-6-5.6-6-11a6 6 0 0 1 12 0c0 5.4-6 11-6 11z" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="10" r="2.2" fill="currentColor"/></svg><span>Mapa</span></button>
+  <button type="button" class="nav-item" data-view="plan"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><rect x="4" y="5" width="16" height="15" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><path d="M4 10h16M9 3v4M15 3v4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg><span>Plan</span></button>
+  <button type="button" class="nav-item" data-view="historia"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><circle cx="12" cy="12" r="8" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 8v4l3 2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg><span>Historia</span></button>
+  <button type="button" class="nav-item" data-view="ekipa"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><circle cx="9" cy="9" r="3.2" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="17" cy="10" r="2.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M3 19c.8-3 3.2-4.5 6-4.5s5.2 1.5 6 4.5M15 15.5c2.6-.6 4.9.6 5.6 3.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg><span>Ekipa</span></button>
+  <div class="nav-extra">
+    <button type="button" class="btn btn-primary w-full" onclick="atSummit()">📍 Jestem na szczycie</button>
+    <button type="button" class="btn btn-secondary w-full" onclick="openImport()">⌚ Importuj treningi</button>
+  </div>
+</nav>
+<div class="app-main">
+<header class="app-top">
+  <div class="app-top-in">
+    <div class="flex items-center gap-2 min-w-0">
+      <span class="brand-logo top-logo" aria-hidden="true">28</span>
+      <h1 id="viewTitle" class="view-title">Szczyty</h1>
+    </div>
+    <div class="flex items-center gap-2">
+      <label for="activeUserSelect" class="sr-only">Dziennik</label>
+      <select id="activeUserSelect" class="diary-select" title="Czyj dziennik oglądasz"></select>
+      <button type="button" onclick="quickSyncNow()" id="quickSyncBtn" class="top-btn relative" aria-label="Odśwież dane" title="Odśwież dane">
+        <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        <span id="syncDot" class="absolute top-1.5 right-1.5 w-2.5 h-2.5 rounded-full bg-slate-500" aria-hidden="true"></span>
+      </button>
+      <div class="relative">
+        <button type="button" id="userMenuBtn" onclick="toggleUserMenu()" aria-label="Menu konta" aria-haspopup="menu" aria-expanded="false" aria-controls="userMenu" class="top-btn account-btn">
+          <span id="userMenuAvatar" class="w-7 h-7 rounded-full flex items-center justify-center text-xs font-bold" aria-hidden="true"></span>
+          <span id="userMenuName" class="account-name">Konto</span>
+        </button>
+        <div id="userMenu" role="menu" aria-labelledby="userMenuBtn" class="hidden absolute right-0 mt-2 w-64 z-40 panel-dlg p-1.5">
+          <p id="userMenuInfo" class="px-3 py-2 text-xs text-slate-400 border-b border-slate-800 mb-1"></p>
+          <button type="button" role="menuitem" onclick="closeUserMenu(); openImport()" class="menu-item">⌚ Importuj treningi</button>
+          <button type="button" role="menuitem" onclick="closeUserMenu(); openExportModal()" class="menu-item">🏅 Zgłoszenie do KGP</button>
+          <button type="button" role="menuitem" onclick="closeUserMenu(); openBackupModal()" class="menu-item">📦 Kopia zapasowa</button>
+          <button type="button" role="menuitem" onclick="closeUserMenu(); changeMyPassword()" class="menu-item">🔑 Zmień hasło</button>
+          <button type="button" role="menuitem" id="themeToggleBtn" onclick="toggleTheme()" class="menu-item">🌙 Motyw jasny</button>
+          <button type="button" role="menuitem" onclick="closeUserMenu(); logout()" class="menu-item text-rose-400">🚪 Wyloguj</button>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div id="roBanner" class="hidden bg-sky-500/10 border-t border-sky-500/30 text-sky-300 text-xs px-4 py-2 text-center" role="status"></div>
+</header>
+<main id="main" class="app-content" tabindex="-1">
+  <section id="gridViewSection" class="view" aria-labelledby="viewTitle">
+    <div id="statsPanel" class="home-grid">
+      <div class="card-box home-crown">
+        <div class="flex items-center justify-between gap-2">
+          <span class="eyebrow">Twoja Korona</span>
+          <span id="statRankBadge" class="rank-badge">Turysta</span>
+        </div>
+        <div class="flex items-baseline gap-2 mt-1">
+          <span id="statCompletedCount" class="big-num">0</span>
+          <span class="text-sm text-slate-400">/ <span data-total>28</span> · <span id="statPercent">0%</span></span>
+        </div>
+        <div class="progress mt-2" role="progressbar" aria-label="Postęp zdobywania Korony" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="statProgressTrack">
+          <div id="statProgressBar" class="progress-bar" style="width: 0%"></div>
+        </div>
+        <dl class="mini-stats">
+          <div><dt>Suma wysokości</dt><dd><span id="statElevationSum">0</span> m</dd></div>
+          <div><dt>Najwyższy</dt><dd id="statHighestPeak">—</dd></div>
+          <div><dt>Z treningów</dt><dd><span id="statTotalDistance">0.0</span> km</dd></div>
+          <div><dt>Podejścia</dt><dd id="statTotalAscent">0 m</dd></div>
+        </dl>
+      </div>
+      <div class="card-box home-next" id="homeNext">
+        <div class="flex items-center justify-between gap-2">
+          <span class="eyebrow">Najbliższa wyprawa</span>
+          <span class="text-xs text-slate-400">w planie: <strong id="statPlannedCount" class="text-slate-200">0</strong></span>
+        </div>
+        <p id="statNextPlanned" class="sr-only">Brak</p>
+        <div id="homeNextBody" class="mt-2"></div>
+      </div>
+    </div>
+    <div class="toolbar">
+      <div class="search-wrap">
+        <label for="searchInput" class="sr-only">Szukaj szczytu, pasma lub miejscowości</label>
+        <svg class="search-ico" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><circle cx="11" cy="11" r="7" fill="none" stroke="currentColor" stroke-width="2"/><path d="M20 20l-3.5-3.5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+        <input type="search" id="searchInput" oninput="renderCurrentView()" autocomplete="off" placeholder="Szukaj: Rysy, Sudety, Bielice…" class="field search-field" />
+        <button type="button" id="clearSearchBtn" onclick="clearSearchInput()" aria-label="Wyczyść wyszukiwanie" class="hidden clear-btn">✕</button>
+      </div>
+      <button type="button" id="moreFiltersBtn" onclick="toggleMoreFilters()" aria-expanded="false" aria-controls="moreFilters" class="btn btn-secondary">Sortuj i filtruj</button>
+      <button type="button" onclick="openImport()" class="btn btn-secondary import-quick">⌚ Import</button>
+    </div>
+    <div id="moreFilters" class="more-filters hidden">
+      <div>
+        <label for="difficultyFilterSelect" class="lbl">Trudność</label>
+        <select id="difficultyFilterSelect" onchange="renderCurrentView()" class="field">
+          <option value="all">Wszystkie</option>
+          <option value="1">Łatwe (1/5)</option>
+          <option value="2">Łatwe / średnie (2/5)</option>
+          <option value="3">Średnie / wymagające (3/5)</option>
+          <option value="4">Trudne / wysokogórskie (4–5/5)</option>
+        </select>
+      </div>
+      <div>
+        <label for="sortSelect" class="lbl">Sortowanie</label>
+        <select id="sortSelect" onchange="renderCurrentView()" class="field">
+          <option value="height_desc">Wysokość: od najwyższych</option>
+          <option value="height_asc">Wysokość: od najniższych</option>
+          <option value="alpha_asc">Alfabetycznie</option>
+          <option value="date_desc">Data zdobycia: najnowsze</option>
+          <option value="status_completed">Najpierw zdobyte</option>
+          <option value="status_planned">Najpierw zaplanowane</option>
+        </select>
+      </div>
+    </div>
+    <div class="chips-row" id="statusFilterGroup" role="group" aria-label="Filtr statusu">
+      <button type="button" data-filter="all" onclick="setFilter('all')" aria-pressed="true" class="filter-btn chip chip-on">Wszystkie</button>
+      <button type="button" data-filter="completed" onclick="setFilter('completed')" aria-pressed="false" class="filter-btn chip">Zdobyte</button>
+      <button type="button" data-filter="planned" onclick="setFilter('planned')" aria-pressed="false" class="filter-btn chip">Zaplanowane</button>
+      <button type="button" data-filter="todo" onclick="setFilter('todo')" aria-pressed="false" class="filter-btn chip">Do zdobycia</button>
+      <button type="button" data-filter="nophoto" onclick="setFilter('nophoto')" aria-pressed="false" class="filter-btn chip" title="Zdobyte szczyty bez zdjęcia">Bez zdjęcia</button>
+    </div>
+    <div id="peaksGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4"></div>
+  </section>
+  <section id="mapViewSection" class="view hidden" aria-labelledby="viewTitle">
+  <div class="card-box p-3 space-y-3">
+    <div class="flex flex-wrap items-center justify-between gap-2 px-1 text-xs text-slate-400">
+      <div class="flex flex-wrap items-center gap-4">
+        <span class="flex items-center gap-1.5"><svg width="12" height="16" viewBox="0 0 28 38" aria-hidden="true"><path d="M14 1C6.8 1 1 6.8 1 14c0 9.6 13 23 13 23s13-13.4 13-23C27 6.8 21.2 1 14 1z" fill="#94a3b8"/></svg> Do zdobycia</span>
+        <span class="flex items-center gap-1.5"><svg width="12" height="16" viewBox="0 0 28 38" aria-hidden="true"><path d="M14 1C6.8 1 1 6.8 1 14c0 9.6 13 23 13 23s13-13.4 13-23C27 6.8 21.2 1 14 1z" fill="#eab308"/></svg> Zaplanowany</span>
+        <span class="flex items-center gap-1.5"><svg width="12" height="16" viewBox="0 0 28 38" aria-hidden="true"><path d="M14 1C6.8 1 1 6.8 1 14c0 9.6 13 23 13 23s13-13.4 13-23C27 6.8 21.2 1 14 1z" fill="#10b981"/></svg> Zdobyty</span>
+      </div>
+      <div class="flex items-center gap-3">
+        <button type="button" id="mapTracksBtn" onclick="toggleMapTracks()" aria-pressed="true" class="chip">🥾 Moje ślady</button>
+        <button type="button" onclick="fitMapToTracks()" class="text-emerald-400 hover:underline font-semibold min-h-[44px] px-2">Pokaż ślady</button>
+        <button type="button" onclick="fitMapToVisiblePeaks()" class="text-emerald-400 hover:underline font-semibold min-h-[44px] px-2">Wyśrodkuj mapę</button>
+      </div>
+    </div>
+    <div id="polandMap" class="map-box rounded-xl overflow-hidden border border-slate-800 z-10"></div>
+  </div>
+  </section>
+  <section id="plannerModal" class="view hidden" aria-labelledby="viewTitle">
+    <div class="card-box space-y-3">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <h2 class="sec-title">Zaplanowane wyprawy</h2>
+        <button type="button" onclick="exportAllPlannedIcs()" class="btn btn-secondary">📅 Wszystkie do kalendarza</button>
+      </div>
+      <div id="planList" class="space-y-2"></div>
+    </div>
+    <div class="card-box space-y-3">
+      <div>
+        <h2 id="plannerTitle" class="sec-title">🧭 Planer wyjazdu</h2>
+        <p id="plannerFor" class="text-xs text-slate-400"></p>
+      </div>
+      <form id="plannerForm" class="space-y-4" onsubmit="runPlanner(event)">
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+        <div><label for="plHome" class="lbl">Skąd wyjeżdżasz</label><select id="plHome" class="field"></select></div>
+        <div><label for="plRegion" class="lbl">Rejon</label>
+          <select id="plRegion" class="field"><option value="all">Cała Polska</option><option value="Sudety">Sudety</option><option value="Karpaty">Karpaty</option></select></div>
+        <div><label for="plDate" class="lbl">Data wyjazdu (opcjonalnie)</label><input type="date" id="plDate" class="field" /></div>
+        <div><label for="plDays" class="lbl">Liczba dni</label><input type="number" id="plDays" min="1" max="7" value="2" class="field" /></div>
+        <div><label for="plHours" class="lbl">Godzin marszu dziennie (maks.)</label><input type="number" id="plHours" min="2" max="14" value="8" class="field" /></div>
+        <div><label for="plMaxKm" class="lbl">Maks. dojazd między szczytami (km)</label><input type="number" id="plMaxKm" min="10" max="600" step="10" value="150" class="field" /></div>
+      </div>
+      <label class="flex items-center gap-2 text-sm text-slate-200 min-h-[44px] cursor-pointer">
+        <input type="checkbox" id="plIncludePlanned" checked class="w-5 h-5 accent-emerald-500" /> Uwzględnij szczyty, które już mają plan
+      </label>
+      <p id="plMsg" class="hidden text-sm rounded-xl px-3 py-2 bg-rose-500/15 text-rose-300" role="alert"></p>
+      <div class="flex justify-end"><button type="submit" class="btn btn-primary">Znajdź propozycje</button></div>
+      <div id="plResults" class="space-y-4" aria-live="polite"></div>
+      <p class="text-xs text-slate-400">Odległości i czasy dojazdu są szacunkowe (linia prosta × 1,3; ok. 65 km/h). Czas marszu – najkrótsza trasa z Atlasu KGP.</p>
+    </form>
+    </div>
+  </section>
+  <section id="achModal" class="view hidden" aria-labelledby="viewTitle">
+    <div class="card-box">
+      <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+        <p id="achFor" class="text-xs text-slate-400"></p>
+        <button type="button" onclick="openExportModal()" class="btn btn-secondary">🏅 Zgłoszenie do KGP</button>
+      </div>
+      <div class="seg" role="tablist" aria-label="Historia i odznaki">
+        <button type="button" role="tab" id="achTab_history" aria-controls="achPanel_history" aria-selected="true" onclick="switchAchTab('history')" class="seg-btn">Historia wypraw</button>
+        <button type="button" role="tab" id="achTab_badges" aria-controls="achPanel_badges" aria-selected="false" tabindex="-1" onclick="switchAchTab('badges')" class="seg-btn">Odznaki</button>
+      </div>
+      <div class="pt-4">
+        <div id="achPanel_history" role="tabpanel" aria-labelledby="achTab_history"></div>
+        <div id="achPanel_badges" role="tabpanel" aria-labelledby="achTab_badges" class="hidden"></div>
+      </div>
+    </div>
+  </section>
+  <section id="teamModal" class="view hidden" aria-labelledby="viewTitle">
+    <div class="card-box space-y-5">
+    <p class="text-xs text-slate-400">Każdy edytuje swój dziennik. Dodany tutaj dziennik bez konta (np. dziecka) mogą prowadzić wszyscy, a jego właściciel może go później przejąć przy zakładaniu konta.</p>
+      <form onsubmit="addTeamMember(event)" class="flex flex-wrap gap-2">
+        <label for="newMemberNameInput" class="sr-only">Imię lub pseudonim towarzysza</label>
+        <input type="text" id="newMemberNameInput" required maxlength="40" placeholder="Imię lub pseudonim towarzysza (np. Ania, Marek)..." class="field flex-1 min-w-[200px]" />
+        <label for="newMemberColorInput" class="sr-only">Kolor awatara</label>
+        <input type="color" id="newMemberColorInput" value="#10b981" class="w-11 h-11 bg-slate-950 border border-slate-800 rounded-xl p-1 cursor-pointer" title="Wybierz kolor awatara" />
+        <button type="submit" class="btn btn-primary">+ Dodaj do ekipy</button>
+      </form>
+      <div id="teamMembersContainer" class="space-y-3"></div>
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <section class="bg-slate-950/60 border border-slate-800 rounded-xl p-4 space-y-3" aria-labelledby="rankTitle">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <h3 id="rankTitle" class="text-sm font-bold text-slate-50">🏆 Ranking ekipy</h3>
+            <label for="rankMetric" class="sr-only">Ranking według</label>
+            <select id="rankMetric" class="field field-sm" onchange="renderRanking()">
+              <option value="peaks">Szczyty</option><option value="km">Kilometry</option><option value="asc">Przewyższenie</option><option value="high">Najwyższy szczyt</option>
+            </select>
+          </div>
+          <ol id="rankList" class="space-y-2"></ol>
+          <p class="text-xs text-slate-400">Kilometry i przewyższenie liczone z zapisanych treningów.</p>
+        </section>
+        <section class="bg-slate-950/60 border border-slate-800 rounded-xl p-4 space-y-3" aria-labelledby="goalTitleH">
+          <h3 id="goalTitleH" class="text-sm font-bold text-slate-50">🎯 Wspólne cele</h3>
+          <div id="goalList" class="space-y-3"></div>
+          <form onsubmit="addGoal(event)" class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            <div class="sm:col-span-2"><label for="goalTitle" class="lbl">Nazwa (opcjonalnie)</label><input id="goalTitle" maxlength="80" class="field" placeholder="np. Sudety razem" /></div>
+            <div><label for="goalScope" class="lbl">Zakres</label><select id="goalScope" class="field"><option value="Sudety">Wszystkie Sudety</option><option value="Karpaty">Wszystkie Karpaty</option><option value="all">Cała Korona</option></select></div>
+            <div><label for="goalDeadline" class="lbl">Termin</label><input id="goalDeadline" type="date" class="field" /></div>
+            <div class="sm:col-span-2 flex justify-end"><button type="submit" class="btn btn-primary">+ Dodaj cel</button></div>
+          </form>
+        </section>
+      </div>
+      <div class="bg-slate-950/60 border border-slate-800 rounded-xl p-4 space-y-2">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <h3 class="text-xs font-bold uppercase tracking-wider text-slate-400">Wspólny przegląd <span data-total>28</span> szczytów w ekipie</h3>
+          <span id="teamJointSummaryLabel" class="text-xs text-emerald-400 font-semibold"></span>
+        </div>
+        <div id="teamPeaksMatrix" class="max-h-64 overflow-y-auto divide-y divide-slate-800/70 text-xs"></div>
+      </div>
+    </div>
+  </section>
+</main>
+</div>
+<button type="button" id="atSummitBtn" onclick="atSummit()" class="fab" aria-label="Jestem na szczycie – oznacz zdobycie i zrób zdjęcie">📍 <span>Jestem na szczycie</span></button>
+<div id="backupModal" onclick="handleBackdropClick(event, closeBackupModal)" class="overlay hidden">
+  <div class="panel-dlg max-w-xl my-8" role="dialog" aria-modal="true" aria-labelledby="backupModalTitle">
+    <div class="dlg-head">
+      <div>
+        <h2 id="backupModalTitle" class="text-lg font-extrabold text-slate-50">📦 Kopia zapasowa</h2>
+        <p class="text-xs text-slate-400">Zapisz swoje wpisy, plany i zdjęcia w pliku na komputerze lub telefonie.</p>
+      </div>
+      <button type="button" onclick="closeBackupModal()" class="icon-btn" aria-label="Zamknij okno kopii zapasowej">✕</button>
+    </div>
+    <div class="p-5 space-y-4">
+      <label class="flex items-center gap-2 text-sm text-slate-200 cursor-pointer select-none min-h-[44px]">
+        <input type="checkbox" id="backupNoPhotos" class="w-5 h-5 accent-emerald-500" />
+        Bez zdjęć (mniejszy plik)
+      </label>
+      <div class="flex flex-wrap gap-2">
+        <button type="button" onclick="exportBackupJSON()" class="btn btn-primary">⬇️ Pobierz kopię</button>
+        <label class="btn btn-secondary admin-only">
+          📂 Wczytaj kopię z pliku
+          <input type="file" id="backupFileInput" accept=".json,application/json" class="sr-only" onchange="importBackupJSON(event)" />
+        </label>
+      </div>
+      <p class="admin-hide text-xs text-slate-400">Wczytanie kopii dla całej ekipy może zrobić administrator.</p>
+    </div>
+  </div>
+</div>
+<div id="peakModal" onclick="handleBackdropClick(event, closePeakModal)" class="overlay overlay-tight hidden">
+  <div class="panel-dlg peak-sheet max-w-4xl my-4" role="dialog" aria-modal="true" aria-labelledby="modalPeakTitle">
+    <div id="modalHero" class="peak-hero">
+      <div id="modalHeroImg" class="peak-hero-img" aria-hidden="true"></div>
+      <div class="peak-hero-bar">
+        <button type="button" onclick="closePeakModal()" class="hero-btn" aria-label="Zamknij kartę szczytu">←</button>
+        <div class="flex items-center gap-2">
+          <span id="modalSaveState" class="hero-save" role="status" aria-live="polite"></span>
+          <div class="relative">
+            <button type="button" id="peakMoreBtn" onclick="togglePeakMenu()" class="hero-btn" aria-label="Więcej opcji" aria-haspopup="menu" aria-expanded="false" aria-controls="peakMoreMenu">⋯</button>
+            <div id="peakMoreMenu" role="menu" aria-labelledby="peakMoreBtn" class="hidden peak-menu panel-dlg p-1.5"></div>
+          </div>
+        </div>
+      </div>
+      <div class="peak-hero-text">
+        <span id="modalPeakOrderBadge" class="hidden"></span>
+        <h2 id="modalPeakTitle" class="peak-title"></h2>
+        <p class="peak-sub"><span id="modalPeakRange"></span> · <span id="modalPeakDifficulty"></span></p>
+        <span id="modalStatusBadge" class="status-badge"></span>
+      </div>
+    </div>
+    <p id="modalRoNote" class="hidden px-5 py-2 text-xs bg-sky-500/10 text-sky-300 border-b border-sky-500/30" role="status"></p>
+    <div id="modalActions" class="peak-actions"></div>
+    <input type="file" id="heroPhotoInput" accept="image/*" multiple class="sr-only" tabindex="-1" aria-hidden="true" onchange="handleGalleryUpload(event)" />
+    <div class="peak-tabs" id="modalTabsBar" role="tablist" aria-label="Sekcje szczytu">
+      <button type="button" role="tab" id="tab_atlas" aria-controls="tabContent_atlas" aria-selected="true" onclick="switchModalTab('atlas')" data-tab="atlas" class="modal-tab-btn">Trasy</button>
+      <button type="button" role="tab" id="tab_route" aria-controls="tabContent_route" aria-selected="false" tabindex="-1" onclick="switchModalTab('route')" data-tab="route" class="modal-tab-btn">Plan</button>
+      <button type="button" role="tab" id="tab_watch" aria-controls="tabContent_entry" aria-selected="false" tabindex="-1" onclick="switchModalTab('entry')" data-tab="entry" class="modal-tab-btn">Moje wejście <span id="modalPhotosCountBadge" class="tab-count">0</span></button>
+    </div>
+    <div class="p-4 sm:p-5 space-y-5">
+      <div id="tabContent_atlas" role="tabpanel" aria-labelledby="tab_atlas" class="space-y-4">
+        <div id="atlasWarn" class="hidden bg-amber-500/10 border border-amber-500/40 text-amber-200 text-sm rounded-xl p-3" role="note"></div>
+        <div class="space-y-2">
+          <div id="variantButtonsContainer" class="space-y-3" role="group" aria-label="Trasy"></div>
+          <div class="metric-grid">
+            <div><span>Dystans</span><strong id="varMetricDist"></strong></div>
+            <div><span>Podejścia / zejścia</span><strong id="varMetricElev"></strong></div>
+            <div><span>Czas</span><strong id="varMetricTime"></strong></div>
+            <div><span>Start</span><strong id="varMetricStart" class="truncate"></strong></div>
+          </div>
+          <p id="varNote" class="text-xs text-slate-400"></p>
+          <div class="relative card-box p-3">
+            <div id="elevationTooltip" class="hidden pointer-events-none absolute z-20 bg-slate-950/95 border border-emerald-500/50 text-xs text-slate-100 px-2.5 py-1.5 rounded-lg shadow-lg" role="status"></div>
+            <svg id="atlasElevationSvg" viewBox="0 0 760 220" class="w-full select-none cursor-crosshair" style="touch-action: pan-y; height: 220px; display: block" role="img" aria-label="Profil wysokości wybranej trasy"></svg>
+          </div>
+          <div class="flex justify-end">
+            <button type="button" onclick="copyVariantToPlan()" class="btn btn-secondary edit-only">📋 Wybierz tę trasę do planu</button>
+          </div>
+        </div>
+        <details class="about-peak">
+          <summary>O szczycie</summary>
+          <p id="atlasDescription" class="text-sm text-slate-200 leading-relaxed mt-2"></p>
+          <p id="modalPeakCoords" class="text-xs text-slate-400 mt-2"></p>
+          <a id="atlasOfficialLink" href="#" target="_blank" rel="noopener noreferrer" class="inline-block mt-2 text-sm font-semibold text-emerald-400 hover:underline">Opis w Atlasie KGP ↗</a>
+        </details>
+      </div>
+      <div id="tabContent_route" role="tabpanel" aria-labelledby="tab_route" class="hidden space-y-4">
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div>
+            <label for="planDateInput" class="lbl">Data wyprawy</label>
+            <input type="date" id="planDateInput" data-autosave="plan" class="field" />
+          </div>
+          <div>
+            <label for="planStartInput" class="lbl">Punkt startowy</label>
+            <input type="text" id="planStartInput" data-autosave="plan" maxlength="200" placeholder="np. Palenica Białczańska" class="field" />
+          </div>
+          <div id="planWeather" class="sm:col-span-2 hidden" aria-live="polite"></div>
+          <div>
+            <label for="planDistInput" class="lbl">Dystans (km)</label>
+            <input type="number" step="0.1" min="0" id="planDistInput" data-autosave="plan" placeholder="np. 14.5" class="field" />
+          </div>
+          <div class="grid grid-cols-2 gap-2">
+            <div>
+              <label for="planAscentInput" class="lbl">Podejścia (m)</label>
+              <input type="number" min="0" id="planAscentInput" data-autosave="plan" placeholder="np. 950" class="field" />
+            </div>
+            <div>
+              <label for="planTimeInput" class="lbl">Czas</label>
+              <input type="text" id="planTimeInput" data-autosave="plan" maxlength="40" placeholder="np. 5h 15m" class="field" />
+            </div>
+          </div>
+          <div class="sm:col-span-2">
+            <label for="planUrlInput" class="lbl">Link do trasy na mapie</label>
+            <div class="flex gap-2">
+              <input type="url" id="planUrlInput" data-autosave="plan" maxlength="500" placeholder="https://mapy.com/s/..." class="field flex-1" />
+              <button type="button" onclick="openSavedRouteUrl()" class="btn btn-secondary whitespace-nowrap">Otwórz ↗</button>
+            </div>
+            <a id="openMapyComBtn" href="#" target="_blank" rel="noopener noreferrer" class="inline-block mt-1 text-xs font-semibold text-emerald-400 hover:underline">Zaplanuj trasę na mapie turystycznej ↗</a>
+          </div>
+          <div class="sm:col-span-2">
+            <label for="planNotesInput" class="lbl">Notatki</label>
+            <textarea id="planNotesInput" data-autosave="plan" rows="3" maxlength="5000" placeholder="Parking, schronisko, z kim jedziesz…" class="field"></textarea>
+          </div>
+        </div>
+        <div id="packList" class="pack-box"></div>
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <button type="button" onclick="clearRoutePlan()" class="edit-only btn btn-danger">Wyczyść plan</button>
+          <div class="flex flex-wrap gap-2">
+            <button type="button" onclick="exportPlanIcs()" class="btn btn-secondary">📅 Do kalendarza</button>
+            <button type="button" onclick="saveRoutePlanClick()" class="edit-only btn btn-primary btn-wide">Zapisz plan</button>
+          </div>
+        </div>
+      </div>
+      <div id="tabContent_entry" role="tabpanel" aria-labelledby="tab_watch" class="hidden space-y-5">
+        <div class="card-box space-y-3">
+          <h3 class="sec-title">Zdobycie</h3>
+          <div class="flex flex-wrap items-center gap-3">
+            <label for="modalCompletedCheckbox" class="flex items-center gap-2 cursor-pointer select-none min-h-[44px]">
+              <input type="checkbox" id="modalCompletedCheckbox" onchange="togglePeakCompletedFromModal()" class="w-5 h-5 rounded accent-emerald-500 cursor-pointer" />
+              <span class="text-sm font-bold text-slate-50">Szczyt zdobyty</span>
+            </label>
+            <label for="modalCompletedDate" class="sr-only">Data zdobycia</label>
+            <input type="date" id="modalCompletedDate" onchange="saveCompletionDetails()" class="field field-sm" />
+            <button type="button" id="shareBtn" onclick="sharePeakImage()" class="hidden btn btn-secondary">📤 Udostępnij</button>
+          </div>
+          <div class="flex flex-wrap items-center gap-2" role="group" aria-labelledby="companionsLabel">
+            <span id="companionsLabel" class="text-xs text-slate-400">Razem z:</span>
+            <div id="modalCompanionsList" class="flex flex-wrap items-center gap-1.5"></div>
+          </div>
+        </div>
+        <div id="tabContent_photos" class="space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h3 class="sec-title">Zdjęcia</h3>
+              <p class="text-xs text-slate-400">Zdjęcie z tabliczką potwierdza zdobycie. 📄 wybiera zdjęcie do zgłoszenia, ☆ – okładkę kafelka.</p>
+            </div>
+            <div class="flex flex-wrap gap-2">
+              <label id="cameraBtn" tabindex="0" class="btn btn-rose edit-only" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();document.getElementById('cameraInput').click();}">
+                📷 Zrób zdjęcie
+                <input type="file" id="cameraInput" accept="image/*" capture="environment" class="sr-only" onchange="handleGalleryUpload(event)" />
+              </label>
+              <label class="btn btn-primary edit-only">
+                ➕ Dodaj zdjęcia
+                <input type="file" accept="image/*" multiple class="sr-only" onchange="handleGalleryUpload(event)" />
+              </label>
+            </div>
+          </div>
+          <div id="peakPhotosGrid" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3"></div>
+        </div>
+        <div id="tabContent_watch" class="space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h3 class="sec-title">Trening z zegarka</h3>
+              <p class="text-xs text-slate-400">Wczytaj plik .GPX lub .TCX – dystans, przewyższenie i czas uzupełnią się same.</p>
+            </div>
+            <div class="flex flex-wrap gap-2">
+              <button type="button" id="showOnMapBtn" onclick="showTrackOnMap()" class="hidden btn btn-secondary">🗺️ Na mapie</button>
+              <button type="button" id="exportGpxBtn" onclick="exportSavedTrackAsGpx()" class="hidden btn btn-secondary">⬇️ GPX</button>
+              <label class="btn btn-rose edit-only">
+                📂 Wczytaj plik
+                <input type="file" id="gpxFileInput" accept=".gpx,.tcx,application/gpx+xml,application/xml,text/xml" class="sr-only" onchange="handleGpxTcxUpload(event)" />
+              </label>
+            </div>
+          </div>
+          <div class="grid grid-cols-2 sm:grid-cols-5 gap-3">
+            <div><label for="awDistInput" class="lbl lbl-muted">Dystans (km)</label><input type="number" step="0.01" min="0" id="awDistInput" data-autosave="workout" placeholder="0.00" class="field" /></div>
+            <div><label for="awElevInput" class="lbl lbl-muted">Przewyższenie (m)</label><input type="number" min="0" id="awElevInput" data-autosave="workout" placeholder="0" class="field" /></div>
+            <div><label for="awTimeInput" class="lbl lbl-muted">Czas ruchu</label><input type="text" id="awTimeInput" data-autosave="workout" maxlength="20" placeholder="04:35:00" class="field" /></div>
+            <div><label for="awKcalInput" class="lbl lbl-muted">Kalorie</label><input type="number" min="0" id="awKcalInput" data-autosave="workout" placeholder="1450" class="field" /></div>
+            <div><label for="awHrInput" class="lbl lbl-muted">Śr. tętno</label><input type="number" min="0" id="awHrInput" data-autosave="workout" placeholder="138" class="field" /></div>
+          </div>
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div class="card-box">
+              <div class="flex items-center justify-between mb-2">
+                <span class="eyebrow">Ślad trasy</span>
+                <span id="gpxTrackStatsLabel" class="text-xs text-emerald-400"></span>
+              </div>
+              <div id="gpxSvgContainer" class="w-full h-56 bg-slate-900 border border-slate-800 rounded-lg flex items-center justify-center text-xs text-slate-400 overflow-hidden">Brak wczytanego śladu</div>
+            </div>
+            <div class="card-box">
+              <div class="flex items-center justify-between mb-2">
+                <span class="eyebrow">Zrzut z aplikacji Fitness</span>
+                <div class="flex items-center gap-2">
+                  <button type="button" id="removeScreenshotBtn" onclick="removeFitnessScreenshot()" class="hidden edit-only text-xs font-semibold text-slate-400 hover:text-rose-400 min-h-[44px] px-2">Usuń</button>
+                  <label class="edit-only text-xs font-semibold text-rose-400 hover:text-rose-300 cursor-pointer min-h-[44px] inline-flex items-center px-2">
+                    + Dodaj zrzut
+                    <input type="file" accept="image/*" class="sr-only" onchange="handleFitnessScreenshot(event)" />
+                  </label>
+                </div>
+              </div>
+              <div id="fitnessScreenshotBox" class="w-full h-56 bg-slate-900 border border-slate-800 rounded-lg flex items-center justify-center text-xs text-slate-400 overflow-hidden relative">Brak zrzutu</div>
+            </div>
+          </div>
+          <div class="flex flex-wrap justify-between items-center gap-2">
+            <button type="button" onclick="clearWorkoutData()" class="edit-only btn btn-danger">Usuń dane treningu</button>
+            <button type="button" onclick="saveWorkoutClick()" class="edit-only btn btn-primary btn-wide">Zapisz trening</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+<div id="importModal" onclick="handleBackdropClick(event, closeImport)" class="overlay hidden">
+  <div class="panel-dlg max-w-3xl my-6" role="dialog" aria-modal="true" aria-labelledby="importTitle">
+    <div class="dlg-head">
+      <div>
+        <h2 id="importTitle" class="text-lg font-extrabold text-slate-50">⌚ Import treningów</h2>
+        <p id="importFor" class="text-xs text-slate-400"></p>
+      </div>
+      <button type="button" onclick="closeImport()" class="icon-btn" aria-label="Zamknij import">✕</button>
+    </div>
+    <div class="p-5 space-y-4">
+      <label for="importFiles" id="importDrop" class="drop-zone">
+        <strong>Wybierz pliki GPX lub TCX</strong>
+        <span>albo przeciągnij je tutaj – możesz dodać wiele naraz. Rozpoznam, na których szczytach byłeś.</span>
+      </label>
+      <input type="file" id="importFiles" multiple accept=".gpx,.tcx,application/gpx+xml,application/vnd.garmin.tcx+xml,application/xml,text/xml" class="sr-only" onchange="handleImportFiles(this.files); this.value='';" />
+      <details class="about-peak">
+        <summary>Jak wyeksportować trening z Apple Watch?</summary>
+        <ol class="howto">
+          <li>Zainstaluj na iPhonie aplikację <strong>HealthFit</strong> lub <strong>RunGap</strong> (czytają treningi z aplikacji Zdrowie).</li>
+          <li>Otwórz trening z wyprawy i wybierz eksport do pliku <strong>GPX</strong> (np. „Udostępnij” → „Zachowaj w Plikach”).</li>
+          <li>Wróć tutaj i wybierz zapisany plik. Możesz wyeksportować i wczytać kilka treningów naraz.</li>
+        </ol>
+        <p class="text-xs text-slate-400 mt-2">Garmin, Suunto, Strava: pobierz trening jako GPX lub TCX i wczytaj tak samo.</p>
+      </details>
+      <div id="importStatus" class="text-sm text-slate-300" aria-live="polite"></div>
+      <div id="importResults" class="space-y-2"></div>
+      <div class="flex flex-wrap justify-end gap-2">
+        <button type="button" onclick="closeImport()" class="btn btn-secondary">Anuluj</button>
+        <button type="button" id="importSaveBtn" onclick="saveImport()" class="btn btn-primary" disabled>Zapisz zaznaczone</button>
+      </div>
+    </div>
+  </div>
+</div>
+<div id="exportModal" onclick="handleBackdropClick(event, closeExportModal)" class="overlay hidden">
+  <div class="panel-dlg max-w-4xl my-6" role="dialog" aria-modal="true" aria-labelledby="exportTitle">
+    <div class="p-5 border-b border-slate-800 flex items-center justify-between gap-3">
+      <div>
+        <h2 id="exportTitle" class="text-lg font-extrabold text-slate-50">🏅 Zgłoszenie do KGP</h2>
+        <p class="text-xs text-slate-400">Wykaz zdobytych szczytów ze zdjęciami – do wydruku lub zapisania jako PDF.</p>
+      </div>
+      <button type="button" onclick="closeExportModal()" class="icon-btn" aria-label="Zamknij zgłoszenie">✕</button>
+    </div>
+    <div class="p-5 space-y-4">
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 items-end">
+        <div>
+          <label for="exportUserSelect" class="lbl">Dziennik</label>
+          <select id="exportUserSelect" class="field" onchange="renderExportPreview()"></select>
+        </div>
+        <label class="flex items-center gap-2 text-sm text-slate-200 min-h-[44px] cursor-pointer">
+          <input type="checkbox" id="exportPhotos" checked class="w-5 h-5 accent-emerald-500" onchange="renderExportPreview()" /> Dołącz zdjęcia
+        </label>
+        <label class="flex items-center gap-2 text-sm text-slate-200 min-h-[44px] cursor-pointer">
+          <input type="checkbox" id="exportTodo" class="w-5 h-5 accent-emerald-500" onchange="renderExportPreview()" /> Dołącz listę brakujących
+        </label>
+      </div>
+      <div id="exportSummary" class="text-sm text-slate-300" aria-live="polite"></div>
+      <div id="exportPreview" class="ex-preview rounded-xl border border-slate-800"></div>
+      <div class="flex flex-wrap justify-end gap-2">
+        <button type="button" onclick="downloadExportCsv()" class="btn btn-secondary">⬇️ Pobierz CSV (Excel)</button>
+        <button type="button" onclick="printExport()" class="btn btn-primary">🖨️ Drukuj / zapisz PDF</button>
+      </div>
+    </div>
+  </div>
+</div>
+<div id="printArea" aria-hidden="true"></div>
+</div>
+<div id="lightboxModal" class="fixed inset-0 z-[60] hidden bg-black/95 flex flex-col items-center justify-center p-4" onclick="closeLightbox()" role="dialog" aria-modal="true" aria-label="Podgląd zdjęcia">
+  <button type="button" onclick="closeLightbox()" class="absolute top-4 right-4 px-4 py-2 min-h-[44px] rounded-xl bg-slate-800/80 text-white text-sm font-bold hover:bg-slate-700" aria-label="Zamknij podgląd zdjęcia">✕ Zamknij</button>
+  <img id="lightboxImg" src="" alt="Podgląd zdjęcia" class="max-w-full max-h-[85vh] rounded-xl shadow-2xl object-contain" onclick="event.stopPropagation()" />
+  <p id="lightboxCaption" class="text-xs text-slate-300 mt-3"></p>
+</div>
+<div id="dialogModal" class="fixed inset-0 z-[80] hidden bg-slate-950/80 backdrop-blur-sm overflow-y-auto p-4">
+  <div class="panel-dlg max-w-md my-[15vh]" role="alertdialog" aria-modal="true" aria-labelledby="dialogTitle" aria-describedby="dialogMessage">
+    <div class="p-5 space-y-3">
+      <h2 id="dialogTitle" class="text-base font-extrabold text-slate-50">Komunikat</h2>
+      <p id="dialogMessage" class="text-sm text-slate-300 whitespace-pre-line"></p>
+      <label for="dialogInput" class="sr-only">Wartość</label>
+      <input type="text" id="dialogInput" class="field hidden" autocomplete="off" />
+      <div class="flex justify-end gap-2 pt-1">
+        <button type="button" id="dialogCancel" class="btn btn-secondary">Anuluj</button>
+        <button type="button" id="dialogOk" class="btn btn-primary">OK</button>
+      </div>
+    </div>
+  </div>
+</div>
+<div id="toastBox" role="status" aria-live="polite" class="fixed bottom-4 right-4 z-[90] hidden bg-slate-800 border border-emerald-500/50 text-slate-100 px-4 py-2.5 rounded-xl shadow-2xl text-xs font-semibold max-w-[90vw]"></div>
+
+<script src="data/peaks.js"></script>
+<script src="js/core.js"></script>
+<script src="js/sync.js"></script>
+<script src="js/app.js"></script>
+<script src="js/peak.js"></script>
+<script src="js/features.js"></script>
+<script src="js/ui.js"></script>
+<script src="js/auth.js"></script>
+<script src="js/main.js"></script>
+
+</body>
+</html>
