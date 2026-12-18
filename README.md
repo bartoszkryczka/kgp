@@ -42,6 +42,12 @@ Lokalnie – nic nie instaluje się globalnie: paczki Node trafiają do `node_mo
 i Chromium do `.venv/` (wymagane tylko [uv](https://docs.astral.sh/uv/) i Node/npm):
 
 ```
+make test              # najprościej: przygotowuje środowisko (tylko gdy trzeba) i puszcza wszystkie testy równolegle
+```
+
+To samo krok po kroku przez npm:
+
+```
 npm run setup          # npm install + uv sync + Chromium do .venv
 npm test               # wszystkie testy
 npm run test:static    # składnia, nazwy, elementy HTML, pozostałości deweloperskie
@@ -52,7 +58,8 @@ npm run test:app       # aplikacja w przeglądarce
 ## Uruchomienie lokalne
 
 ```
-npm start              # http://127.0.0.1:8000
+make start             # wypisuje adres do kliknięcia: http://127.0.0.1:8000/ (inny port: make start PORT=8080)
+npm start              # to samo bez Makefile
 ```
 
 Uwaga: lokalnie uruchomiona strona łączy się z **prawdziwym** serwerem ekipy (adres w `js/core.js`).
