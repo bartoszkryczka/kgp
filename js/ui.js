@@ -94,6 +94,11 @@ function nextTrip(uid) {
 
 let homeToken = 0;
 
+const MONTHS_SHORT = ['sty', 'lut', 'mar', 'kwi', 'maj', 'cze', 'lip', 'sie', 'wrz', 'paź', 'lis', 'gru'];
+
+const ICON_ARROW = '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17L17 7M9 7h8v8"/></svg>';
+
+// Kadr na górze widoku Szczyty: najbliższa zaplanowana wyprawa, a gdy jej nie ma – najwyższy szczyt do zdobycia.
 function renderHome() {
   const box = $('homeNextBody');
   if (!box) return;
@@ -101,34 +106,31 @@ function renderHome() {
   const { next } = nextTrip(uid);
   box.innerHTML = '';
   const my = ++homeToken;
-  if (!next) {
-    const p = document.createElement('div');
-    p.className = 'empty-box';
-    p.innerHTML = '<p>Nie masz zaplanowanej wyprawy.</p>';
-    if (canEditUser(uid)) {
-      const b = document.createElement('button');
-      b.type = 'button'; b.className = 'btn btn-primary mt-3'; b.textContent = '🧭 Zaplanuj wyjazd';
-      b.onclick = () => showView('plan', { focus: true });
-      p.appendChild(b);
-    }
-    box.appendChild(p);
+  const goal = next ? null : [...KGP_PEAKS].sort((a, b) => b.height - a.height).find(p => !getRecord(uid, p.id).completed);
+  if (!next && !goal) {
+    box.innerHTML = '<p class="card-dashed empty-box">Korona Gór Polskich zdobyta. Wszystkie 28 szczytów masz za sobą.</p>';
     return;
   }
-  const { p: peak, r } = next;
-  const days = r.plan.date ? daysBetween(todayLocalISO(), r.plan.date) : null;
-  const when = days === null ? 'bez daty' : days === 0 ? 'dziś!' : days === 1 ? 'jutro' : `za ${days} dni · ${formatDatePL(r.plan.date)}`;
+  const peak = next ? next.p : goal;
+  const r = next ? next.r : null;
+  const days = r && r.plan.date ? daysBetween(todayLocalISO(), r.plan.date) : null;
+  const when = !r ? '' : days === null ? 'bez daty' : days === 0 ? 'dziś' : days === 1 ? 'jutro' : `za ${days} dni`;
+  const label = next ? 'Najbliższa wyprawa' : 'Następny cel';
   const btn = document.createElement('button');
-  btn.type = 'button'; btn.className = 'next-card';
-  btn.setAttribute('aria-label', `Najbliższa wyprawa: ${peak.name}, ${when}. Otwórz kartę szczytu.`);
-  const cover = coverPhotoFor(uid, peak.id);
-  btn.innerHTML = `<span class="next-thumb">${cover ? '<img alt="" />' : ''}</span>
-    <span class="min-w-0"><span class="next-name">${escapeHtml(peak.name)} · ${peak.height} m</span>
-    <span class="next-meta"><span class="pill">${escapeHtml(when)}</span> <span class="home-wx"></span></span>
-    <span class="next-meta">${escapeHtml(r.plan.start || bestVariant(peak).start)}</span></span>`;
+  btn.type = 'button'; btn.className = 'hero-card';
+  btn.setAttribute('aria-label', `${label}: ${peak.name}${when ? ', ' + when : ''}. Otwórz kartę szczytu.`);
+  const cover = framePhotoFor(uid, peak.id);
+  const d = r && r.plan.date;
+  const sub = [peak.range, `${peak.height} m n.p.m.`, next ? (r.plan.start || bestVariant(peak).start) : `${peak.variants.length} ${peak.variants.length === 1 ? 'trasa' : peak.variants.length < 5 ? 'trasy' : 'tras'}`].filter(Boolean).join(' · ');
+  btn.innerHTML = `${sceneSvg(peak, ['far'])}<span class="hero-poster" aria-hidden="true">${escapeHtml(peak.name.replace(/\s*\(.*\)$/, ''))}</span>${sceneSvg(peak, ['main', 'near', 'front'])}
+    ${cover ? '<img alt="" class="frame-photo frame-wait" />' : ''}<span class="hero-shade"></span>
+    <span class="hero-top"><span class="hero-tag">${label}${when ? ' · ' + escapeHtml(when) : ''}</span>${d ? `<span class="date-chip"><strong>${+d.slice(8, 10)}</strong>${MONTHS_SHORT[+d.slice(5, 7) - 1]}</span>` : `<span class="hero-nr">${peakNr(peak.id)}</span>`}</span>
+    <span class="hero-bottom"><span class="min-w-0"><span class="hero-name">${escapeHtml(peak.name)}</span><span class="hero-sub">${escapeHtml(sub)}</span><span class="hero-sub home-wx"></span></span>
+    <span class="hero-go"><span>Zobacz szczyt</span>${ICON_ARROW}</span></span>`;
   btn.onclick = () => openPeakModal(peak.id, btn);
   box.appendChild(btn);
-  if (cover) loadThumb(cover.id).then(src => { const i = btn.querySelector('img'); if (src && i && my === homeToken) i.src = src; });
-  if (r.plan.date && days >= 0 && days <= 15) getWeather(peak, r.plan.date).then(w => { const s = btn.querySelector('.home-wx'); if (s && my === homeToken) s.innerHTML = weatherInline(w); });
+  if (cover) loadThumb(cover.id).then(src => { const i = btn.querySelector('img'); if (src && i && my === homeToken) { i.src = src; i.classList.remove('frame-wait'); btn.classList.add('has-photo'); } });
+  if (d && days >= 0 && days <= 15) getWeather(peak, d).then(w => { const s = btn.querySelector('.home-wx'); if (s && my === homeToken) s.innerHTML = weatherInline(w); });
 }
 
 let planToken = 0;
@@ -153,7 +155,7 @@ function renderPlanView() {
     const past = d && d < today;
     const items = packItems(p, r.plan, null).length;
     const packed = Array.isArray(r.plan.packed) ? r.plan.packed.length : 0;
-    b.innerHTML = `<span class="plan-date ${d ? '' : 'nodate'}">${d ? `${d.slice(8, 10)}<small>${['sty', 'lut', 'mar', 'kwi', 'maj', 'cze', 'lip', 'sie', 'wrz', 'paź', 'lis', 'gru'][+d.slice(5, 7) - 1]}</small>` : 'bez daty'}</span>
+    b.innerHTML = `<span class="plan-date ${d ? '' : 'nodate'}">${d ? `${d.slice(8, 10)}<small>${MONTHS_SHORT[+d.slice(5, 7) - 1]}</small>` : 'bez daty'}</span>
       <span class="plan-body"><strong>${escapeHtml(p.name)} <span>· ${p.height} m</span></strong>
       <span>${past ? '<span class="text-amber-400 font-semibold">termin minął</span> · ' : ''}${escapeHtml(r.plan.start || p.range)} · spakowane ${Math.min(packed, items)}/${items}</span>
       <span class="plan-wx"></span></span>`;

@@ -84,6 +84,7 @@ async function enterApp() {
   appState.activeUserId = (activeId && appState.users.some(u => u.id === activeId)) ? activeId : (mine || (appState.users[0] && appState.users[0].id) || null);
   applyAccountUi();
   renderUserSelect();
+  syncListControls();
   updateStatsPanel();
   let v = 'szczyty';
   try { v = sessionStorage.getItem('kgp_view') || 'szczyty'; } catch (_) {  }
@@ -283,7 +284,7 @@ function getRankTitle(count) {
   if (count < 15) return 'Bywalec Schronisk';
   if (count < 21) return 'Pogromca Grani';
   if (count < PEAK_COUNT) return 'Pretendent do Korony';
-  return '👑 Zdobywca Korony Gór Polskich!';
+  return 'Zdobywca Korony Gór Polskich!';
 }
 
 function updateStatsPanelBase() {
@@ -302,15 +303,15 @@ function updateStatsPanelBase() {
   });
   const pct = Math.round((completedCount / PEAK_COUNT) * 100);
   $('statCompletedCount').textContent = completedCount;
-  $('statPercent').textContent = `${pct}%`;
-  $('statProgressBar').style.width = `${pct}%`;
-  $('statProgressTrack').setAttribute('aria-valuenow', String(pct));
+  const track = $('statProgressTrack');
+  track.setAttribute('aria-valuenow', String(pct));
+  track.setAttribute('aria-valuetext', `${completedCount} z ${PEAK_COUNT} szczytów`);
+  track.innerHTML = Array.from({ length: PEAK_COUNT }, (_, i) => `<span class="${i < completedCount ? 'on' : ''}"></span>`).join('');
   $('statRankBadge').textContent = getRankTitle(completedCount);
   $('statElevationSum').textContent = elevationSum.toLocaleString('pl-PL');
   $('statHighestPeak').textContent = highestPeak ? `${highestPeak.name} (${highestPeak.height} m)` : '—';
   $('statTotalDistance').textContent = dist.toFixed(1);
   $('statTotalAscent').textContent = `${ascent.toLocaleString('pl-PL')} m`;
-  $('statPlannedCount').textContent = planned.length;
 
   const today = todayLocalISO();
   const upcoming = planned.filter(x => x.date && x.date >= today).sort((a, b) => a.date.localeCompare(b.date));
@@ -324,11 +325,11 @@ function updateStatsPanelBase() {
   const todo = PEAK_COUNT - completedCount - planned.length;
   document.querySelectorAll('#statusFilterGroup .filter-btn').forEach(btn => {
     const f = btn.dataset.filter;
-    if (f === 'all') btn.textContent = `Wszystkie (${PEAK_COUNT})`;
-    if (f === 'completed') btn.textContent = `Zdobyte (${completedCount})`;
-    if (f === 'planned') btn.textContent = `Zaplanowane (${planned.length})`;
-    if (f === 'todo') btn.textContent = `Do zdobycia (${Math.max(0, todo)})`;
-    if (f === 'nophoto') btn.textContent = `Bez zdjęcia (${KGP_PEAKS.filter(p => getRecord(uid, p.id).completed && !hasPhoto(uid, p.id)).length})`;
+    if (f === 'all') btn.textContent = `Wszystkie ${PEAK_COUNT}`;
+    if (f === 'completed') btn.textContent = `Zdobyte ${completedCount}`;
+    if (f === 'planned') btn.textContent = `Zaplanowane ${planned.length}`;
+    if (f === 'todo') btn.textContent = `Do zdobycia ${Math.max(0, todo)}`;
+    if (f === 'nophoto') btn.textContent = `Bez zdjęcia ${KGP_PEAKS.filter(p => getRecord(uid, p.id).completed && !hasPhoto(uid, p.id)).length}`;
   });
 }
 
@@ -384,70 +385,78 @@ function renderCurrentView() {
   if (appState.currentView === 'map') initOrUpdateMap(); else renderPeaksGrid();
 }
 
+function groupMode() { try { return localStorage.getItem('kgp_group') === 'flat' ? 'flat' : 'group'; } catch (_) { return 'group'; } }
+
+function setGroupMode(mode) {
+  try { localStorage.setItem('kgp_group', mode === 'flat' ? 'flat' : 'group'); } catch (_) { /* */ }
+  if (mode === 'flat' && $('sortSelect').value !== 'height_asc') $('sortSelect').value = 'height_desc';
+  syncListControls();
+  renderCurrentView();
+}
+
+function sortChanged() {
+  try { localStorage.setItem('kgp_group', 'flat'); } catch (_) { /* */ }
+  syncListControls();
+  renderCurrentView();
+}
+
+function togglePhotos() {
+  setPhotosOn(!photosOn());
+  syncListControls();
+  refreshAfterDataChange();
+}
+
+function syncListControls() {
+  const g = groupMode() === 'group';
+  $('groupModeBtn').setAttribute('aria-pressed', String(g));
+  $('heightModeBtn').setAttribute('aria-pressed', String(!g));
+  $('photosSwitch').setAttribute('aria-checked', String(photosOn()));
+}
+
+function peakCard(uid, peak) {
+  const rec = getRecord(uid, peak.id);
+  const st = getPeakStatus(rec);
+  const short = (d) => d ? `${d.slice(8, 10)}.${d.slice(5, 7)}` : '';
+  let statusText = 'Do zdobycia', pill = 'Do zdobycia';
+  if (st === 'completed') { statusText = 'Zdobyty' + (rec.completedDate ? ' ' + formatDatePL(rec.completedDate) : ''); pill = 'Zdobyty'; }
+  else if (st === 'planned') { statusText = 'Zaplanowany' + (rec.plan.date ? ' ' + formatDatePL(rec.plan.date) : ''); pill = rec.plan.date ? `Plan · ${short(rec.plan.date)}` : 'W planie'; }
+  const card = document.createElement('div');
+  card.setAttribute('role', 'button');
+  card.tabIndex = 0;
+  card.setAttribute('aria-label', `${peak.name}, ${peak.height} m, ${peak.range}. ${statusText}. Otwórz kartę szczytu.`);
+  card.onclick = () => openPeakModal(peak.id, card);
+  card.onkeydown = (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openPeakModal(peak.id, card); } };
+  card.className = `pk st-${st}`;
+  const frame = frameInner(uid, peak, ['far', 'main', 'near', 'front']);
+  card.innerHTML = `
+    <div class="tile-cover pk-frame" ${frame.cover ? `data-cover="${escapeHtml(frame.cover.id)}"` : ''}>${frame.html}</div>
+    <div class="pk-shade"></div>
+    <div class="pk-top"><span class="pk-nr">${peakNr(peak.id)}</span><span class="pk-pill">${escapeHtml(pill)}</span></div>
+    <div class="pk-body"><h3 class="pk-name">${escapeHtml(peak.name)}</h3><p class="pk-sub">${escapeHtml(peak.range)}<span class="pk-hsub"> · ${peak.height} m</span></p></div>
+    <div class="pk-side"><span class="pk-h">${peak.height} m</span><span class="pk-st">${escapeHtml(pill)}</span></div>`;
+  return card;
+}
+
 function renderPeaksGrid() {
   const grid = $('peaksGrid');
   const list = getFilteredAndSortedPeaks();
   const uid = appState.activeUserId;
   grid.innerHTML = '';
   if (list.length === 0) {
-    grid.innerHTML = '<div class="col-span-full bg-slate-900 border border-slate-800 rounded-2xl p-10 text-center text-slate-400">Brak szczytów spełniających wybrane kryteria filtrowania.</div>';
+    grid.innerHTML = '<p class="card-dashed empty-box">Brak szczytów spełniających wybrane kryteria.</p>';
     return;
   }
-  list.forEach(peak => {
-    const rec = getRecord(uid, peak.id);
-    const st = getPeakStatus(rec);
-    const photoCount = userPhotos(uid, peak.id).length;
-    let borderClass = 'border-slate-800 hover:border-slate-600';
-    let statusText = 'Do zdobycia';
-    let statusBadge = '<span class="text-xs font-semibold px-2 py-0.5 rounded-full bg-slate-800 text-slate-400">Do zdobycia</span>';
-    if (st === 'completed') {
-      borderClass = 'border-emerald-500/40 hover:border-emerald-400 bg-gradient-to-b from-emerald-950/20 to-slate-900';
-      statusText = 'Zdobyty' + (rec.completedDate ? ' ' + formatDatePL(rec.completedDate) : '');
-      statusBadge = `<span class="text-xs font-bold px-2.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">✓ Zdobyty ${rec.completedDate ? '• ' + escapeHtml(formatDatePL(rec.completedDate)) : ''}</span>`;
-    } else if (st === 'planned') {
-      borderClass = 'border-amber-500/40 hover:border-amber-400 bg-gradient-to-b from-amber-950/15 to-slate-900';
-      statusText = 'Zaplanowany' + (rec.plan.date ? ' ' + formatDatePL(rec.plan.date) : '');
-      statusBadge = `<span class="text-xs font-bold px-2.5 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/30">📅 Plan ${rec.plan.date ? '• ' + escapeHtml(formatDatePL(rec.plan.date)) : ''}</span>`;
-    }
-    const team = appState.users.filter(u => getRecord(u.id, peak.id).completed);
-    const teamDots = team.length > 0
-      ? `<div class="flex items-center -space-x-1.5" title="Zdobyte przez: ${team.map(u => escapeHtml(u.name)).join(', ')}">${team.map(u => `<span class="w-6 h-6 rounded-full text-xs font-bold flex items-center justify-center ring-2 ring-slate-900" style="background:${safeColor(u.color)};color:${inkOn(u.color)}">${escapeHtml(u.name.slice(0, 1).toUpperCase())}</span>`).join('')}</div>`
-      : '';
-    const card = document.createElement('div');
-    card.setAttribute('role', 'button');
-    card.tabIndex = 0;
-    card.setAttribute('aria-label', `${peak.name}, ${peak.height} m, ${peak.range}. ${statusText}. Otwórz kartę szczytu.`);
-    card.onclick = () => openPeakModal(peak.id, card);
-    card.onkeydown = (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openPeakModal(peak.id, card); } };
-    card.className = `bg-slate-900 border ${borderClass} rounded-2xl overflow-hidden cursor-pointer transition-all duration-200 hover:-translate-y-0.5 shadow-sm flex flex-col`;
-    const cover = coverPhotoFor(uid, peak.id);
-    card.innerHTML = `
-      <div class="tile-cover" ${cover ? `data-cover="${escapeHtml(cover.id)}"` : ''}>
-        ${cover ? (photoUrlCache.has(cover.id) ? `<img alt="" data-loaded="1" src="${photoUrlCache.get(cover.id)}" class="w-full h-full object-cover" />` : '<img alt="" class="w-full h-full object-cover opacity-0 transition-opacity duration-300" />') : `<div class="w-full h-full flex items-end justify-between p-3 bg-gradient-to-br ${st === 'completed' ? 'from-emerald-900/60' : st === 'planned' ? 'from-amber-900/50' : 'from-slate-800'} to-slate-900"><svg viewBox="0 0 64 32" class="w-16 h-8 opacity-40" aria-hidden="true"><path d="M0 32 L20 8 L30 20 L40 4 L64 32 Z" fill="currentColor" class="text-slate-500"/></svg></div>`}
-        ${photoCount > 1 ? `<span class="absolute bottom-2 right-2 text-xs font-semibold px-2 py-0.5 rounded-full bg-black/60 text-white">📸 ${photoCount}</span>` : ''}
-      </div>
-      <div class="p-4 flex flex-col justify-between gap-4 flex-1">
-      <div>
-        <div class="flex items-center justify-between gap-2">
-          <span class="text-xs font-semibold text-slate-400 truncate">${escapeHtml(peak.range)}</span>
-          ${statusBadge}
-        </div>
-        <div class="mt-2 flex items-baseline justify-between gap-2">
-          <h3 class="text-lg font-extrabold text-slate-50 leading-snug">${escapeHtml(peak.name)}</h3>
-          <span class="text-base font-black text-emerald-400 whitespace-nowrap">${peak.height} <span class="text-xs font-normal text-slate-400">m</span></span>
-        </div>
-        <p class="mt-2 text-xs text-slate-400 line-clamp-2">${escapeHtml(peak.desc)}</p>
-      </div>
-      <div class="pt-3 border-t border-slate-800/80 flex items-center justify-between text-xs text-slate-400">
-        <div class="flex items-center gap-2.5">
-          <span title="Trasy">🏔️ ${peak.variants.length} tras</span>
-          ${rec.completed && !photoCount ? '<span class="text-amber-400 font-semibold" title="Brak zdjęcia potwierdzającego zdobycie">📷 brak zdjęcia</span>' : ''}
-          ${rec.workout && rec.workout.dist ? `<span class="text-rose-400 font-semibold">⌚ ${escapeHtml(rec.workout.dist)} km</span>` : ''}
-        </div>
-        ${teamDots}
-      </div>
-      </div>`;
-    grid.appendChild(card);
+  const addGrid = (peaks) => { const g = document.createElement('div'); g.className = 'grp-grid'; peaks.forEach(p => g.appendChild(peakCard(uid, p))); grid.appendChild(g); };
+  if (groupMode() === 'flat') addGrid(list);
+  else PEAK_GROUPS.forEach(([name, ids]) => {
+    const peaks = list.filter(p => ids.includes(p.id)).sort((a, b) => b.height - a.height);
+    if (!peaks.length) return;
+    const done = ids.filter(id => getRecord(uid, id).completed).length;
+    const head = document.createElement('div');
+    head.className = 'grp-head';
+    head.innerHTML = `<h2 class="grp-name">${escapeHtml(name)}</h2><p class="grp-count"><strong>${done} / ${ids.length}</strong> zdobyte</p><span class="grp-line" aria-hidden="true"></span>`;
+    grid.appendChild(head);
+    addGrid(peaks);
   });
   observeTileCovers(grid);
 }
@@ -460,7 +469,7 @@ function observeTileCovers(root) {
     const id = box.dataset.cover, img = box.querySelector('img');
     if (!img || img.dataset.loaded) return;
     img.dataset.loaded = '1';
-    loadThumb(id).then(src => { if (src && box.isConnected) { img.src = src; img.classList.remove('opacity-0'); } });
+    loadThumb(id).then(src => { if (src && box.isConnected) { img.src = src; img.classList.remove('frame-wait'); } });
   };
   if (!('IntersectionObserver' in window)) { boxes.forEach(load); return; }
   if (tileObserver) tileObserver.disconnect();

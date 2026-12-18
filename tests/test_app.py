@@ -10,7 +10,7 @@ ROOT = os.path.join(HERE, '..')
 srv = start_server(); br = Browser()
 try:
     print('STRUKTURA REPOZYTORIUM')
-    files = ['index.html', 'css/app.css', 'data/peaks.js'] + [f'js/{n}.js' for n in ['core', 'sync', 'app', 'peak', 'features', 'ui', 'auth', 'main']]
+    files = ['index.html', 'css/app.css', 'data/peaks.js'] + [f'js/{n}.js' for n in ['core', 'sync', 'scene', 'app', 'peak', 'features', 'ui', 'auth', 'main']]
     check('wszystkie pliki aplikacji są na miejscu', all(os.path.exists(os.path.join(ROOT, f)) for f in files))
     html = open(os.path.join(ROOT, 'index.html'), encoding='utf-8').read()
     check('index.html zawiera tylko układ (bez wbudowanego kodu i stylów)', '<style>' not in html and not re.search(r'<script>(?!\s*</script>)', html) and len(html) < 80000)
@@ -19,6 +19,7 @@ try:
     front = ''.join(open(os.path.join(ROOT, f), encoding='utf-8').read() for f in files)
     check('na froncie brak pozostałości: console.*, hak testowy, pole JSON', 'console.' not in front and '__kgp' not in front and 'backupJsonTextarea' not in front)
 
+    check('service worker zna czcionki', all(f"'fonts/{n}.woff2'" in sw and os.path.exists(os.path.join(ROOT, 'fonts', n + '.woff2')) for n in ['anton-latin', 'anton-latin-ext', 'outfit-latin', 'outfit-latin-ext']))
     print('LOGOWANIE I UKŁAD')
     ctl('reset'); c = br.context(accept_downloads=True); pg = br.page(c)
     pg.goto(BASE + '/'); pg.wait_for_selector('#authScreen:not(.hidden)')
@@ -29,6 +30,10 @@ try:
         nav(pg, v)
         check(f'sekcja „{t}”: tytuł i aria-current', pg.inner_text('#viewTitle').lower() == t.lower() and pg.get_attribute(f'#appNav [data-view={v}]', 'aria-current') == 'page')
     nav(pg, 'szczyty')
+    check('lista pogrupowana w 6 pasm z licznikami, kafle z profilem góry', pg.locator('#peaksGrid .grp-head').count() == 6 and pg.locator('#peaksGrid .grp-count').first.inner_text().startswith('0 / 2') and pg.locator('#peaksGrid [role=button] svg.scene').count() == 28)
+    pg.click('#heightModeBtn')
+    check('układ „Wysokość”: bez grup, od najwyższego', pg.locator('#peaksGrid .grp-head').count() == 0 and pg.locator('#peaksGrid [role=button]').first.get_attribute('aria-label').startswith('Rysy'))
+    pg.click('#groupModeBtn')
 
     print('KARTA SZCZYTU')
     open_peak(pg, 'Rysy')
