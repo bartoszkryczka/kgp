@@ -1,6 +1,7 @@
-const CACHE = 'kgp-v10';
+const CACHE = 'kgp-v11';
 const SHELL = ['./', 'index.html', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'css/app.css', 'data/peaks.js',
-  'js/core.js', 'js/sync.js', 'js/app.js', 'js/peak.js', 'js/features.js', 'js/ui.js', 'js/auth.js', 'js/main.js'];
+  'js/core.js', 'js/sync.js', 'js/scene.js', 'js/app.js', 'js/peak.js', 'js/features.js', 'js/ui.js', 'js/auth.js', 'js/main.js',
+  'fonts/anton-latin.woff2', 'fonts/anton-latin-ext.woff2', 'fonts/outfit-latin.woff2', 'fonts/outfit-latin-ext.woff2'];
 self.addEventListener('install', (e) => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting())); });
 self.addEventListener('activate', (e) => {
   e.waitUntil(caches.keys().then(keys => Promise.all(keys.filter(k => k !== CACHE && k !== 'kgp-share').map(k => caches.delete(k)))).then(() => self.clients.claim()));

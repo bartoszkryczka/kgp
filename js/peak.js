@@ -82,7 +82,7 @@ function deletePhotoLocal(id) {
 
 const overlayStack = [];
 
-const CLOSERS = { peakModal: () => closePeakModal(), backupModal: () => closeBackupModal(), lightboxModal: () => closeLightbox(), exportModal: () => closeExportModal(), importModal: () => closeImport(), dialogModal: () => dialogCancelNow() };
+const CLOSERS = { peakModal: () => closePeakModal(), backupModal: () => closeBackupModal(), lightboxModal: () => closeLightbox(), exportModal: () => closeExportModal(), importModal: () => closeImport(), summitModal: () => closeSummit(), dialogModal: () => dialogCancelNow() };
 
 const FOCUSABLE = 'summary,a[href],button:not([disabled]),input:not([disabled]):not([type="hidden"]),select:not([disabled]),textarea:not([disabled]),[tabindex]:not([tabindex="-1"])';
 
@@ -113,7 +113,7 @@ function closeOverlayModal(id) {
 }
 
 function syncBodyScrollLock() {
-  const open = ['peakModal', 'backupModal', 'lightboxModal', 'dialogModal', 'exportModal', 'importModal'].some(id => !$(id).classList.contains('hidden'));
+  const open = ['peakModal', 'backupModal', 'lightboxModal', 'dialogModal', 'exportModal', 'importModal', 'summitModal'].some(id => !$(id).classList.contains('hidden'));
   document.body.classList.toggle('overflow-hidden', open);
 }
 
@@ -184,11 +184,17 @@ function openPeakModal(peakId, returnEl) {
   appState.activeVariantIndex = 0;
   autosave.dirty = { plan: false, workout: false };
   setSaveState('');
-  const order = PEAKS_SORTED_ASC.findIndex(p => p.id === peakId) + 1;
-  $('modalPeakOrderBadge').textContent = `#${order}/${PEAK_COUNT} KGP`;
-  $('modalPeakRange').textContent = `${peak.height} m n.p.m. · ${peak.range}`;
-  $('modalPeakDifficulty').textContent = `Trudność: ${peak.difficulty}`;
-  $('modalPeakTitle').textContent = peak.name;
+  $('modalPeakRange').textContent = `${peak.range} | Nr ${peakNr(peak.id)} | ${peak.height} m n.p.m.`;
+  $('modalTileHeight').textContent = `${peak.height} m`;
+  $('modalPeakDifficulty').textContent = `${peak.diffLevel} / 5`;
+  $('modalPeakDifficulty').title = peak.difficulty;
+  $('modalTileRoutes').textContent = String(peak.variants.length);
+  const title = $('modalPeakTitle');
+  const short = peak.name.replace(/\s*\(.*\)$/, '');
+  title.textContent = short;
+  title.setAttribute('aria-label', peak.name);
+  title.style.setProperty('--fit', (92 / (Math.max(4, short.length) * 0.5)).toFixed(1));
+  $('modalStampInfo').textContent = peak.stamp || 'Brak informacji o pieczątce.';
   closePeakMenu();
   $('modalPeakCoords').textContent = `Współrzędne GPS: ${peak.lat.toFixed(4)}°N, ${peak.lng.toFixed(4)}°E`;
   $('atlasDescription').textContent = peak.desc;
@@ -334,32 +340,35 @@ async function toggleCompanionConquest(compId, isChecked) {
   refreshOpenPeakModalInputs();
 }
 
+function variantRow(id, nr, v, onclick) {
+  const btn = document.createElement('button');
+  btn.type = 'button'; btn.id = id; btn.className = 'var-btn';
+  const meta = [`${v.dist.toFixed(1).replace('.', ',')} km`, `${v.ascent} m podejścia`, v.time].filter(Boolean).join(' · ');
+  btn.innerHTML = `<span class="var-nr" aria-hidden="true">${nr}</span><span class="var-txt"><span class="var-name">${escapeHtml(v.name)}</span><span class="var-meta">${escapeHtml(meta)}</span></span><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>`;
+  btn.onclick = onclick;
+  return btn;
+}
+
 function renderVariantButtons(peak) {
   const c = $('variantButtonsContainer');
   c.innerHTML = '';
   if (appState.gpsVariant) {
     const g = document.createElement('div');
     const h = document.createElement('p'); h.className = 'var-group'; h.textContent = 'Twoja trasa';
-    const row = document.createElement('div'); row.className = 'flex flex-wrap gap-2 mt-1.5';
-    const btn = document.createElement('button');
-    btn.type = 'button'; btn.id = 'varBtn_gps'; btn.className = 'var-btn'; btn.textContent = '⌚ ' + appState.gpsVariant.name;
-    btn.onclick = () => selectAtlasVariant('gps');
-    row.appendChild(btn); g.appendChild(h); g.appendChild(row); c.appendChild(g);
+    const row = document.createElement('div'); row.className = 'var-list';
+    row.appendChild(variantRow('varBtn_gps', 'GPS', appState.gpsVariant, () => selectAtlasVariant('gps')));
+    g.appendChild(h); g.appendChild(row); c.appendChild(g);
   }
-  const groups = [['Trasy z Atlasu KGP', true], ['Inne warianty', false]];
+  const groups = [['Trasy na szczyt', true], ['Inne warianty', false]];
+  let nr = 0;
   groups.forEach(([label, atlas]) => {
     const items = peak.variants.map((v, idx) => [v, idx]).filter(([v]) => !!v.atlas === atlas);
     if (!items.length) return;
     const g = document.createElement(atlas ? 'div' : 'details');
     const h = document.createElement(atlas ? 'p' : 'summary'); h.className = 'var-group'; h.textContent = atlas ? label : `${label} (${items.length})`;
     if (!atlas && items.some(([, idx]) => idx === appState.activeVariantIndex)) g.open = true;
-    const row = document.createElement('div'); row.className = 'flex flex-wrap gap-2 mt-1.5';
-    items.forEach(([v, idx]) => {
-      const btn = document.createElement('button');
-      btn.type = 'button'; btn.id = `varBtn_${idx}`; btn.className = 'var-btn'; btn.textContent = v.name;
-      btn.onclick = () => selectAtlasVariant(idx);
-      row.appendChild(btn);
-    });
+    const row = document.createElement('div'); row.className = 'var-list';
+    items.forEach(([v, idx]) => { nr++; row.appendChild(variantRow(`varBtn_${idx}`, (nr < 10 ? '0' : '') + nr, v, () => selectAtlasVariant(idx))); });
     g.appendChild(h); g.appendChild(row); c.appendChild(g);
   });
 }
@@ -394,7 +403,7 @@ function selectAtlasVariant(idx) {
   if (v.atlas) {
     const a = document.createElement('a');
     a.href = kgpUrl(peak); a.target = '_blank'; a.rel = 'noopener noreferrer';
-    a.className = 'text-emerald-400 hover:underline ml-1'; a.textContent = 'Zobacz trasę w Atlasie KGP ↗';
+    a.className = 'link ml-1'; a.textContent = 'Zobacz trasę w Atlasie KGP';
     note.appendChild(a);
   }
   drawInteractiveElevationProfile(v, peak);

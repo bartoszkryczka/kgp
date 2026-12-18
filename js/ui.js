@@ -51,7 +51,7 @@ function preparePlanner() {
   if (!sel.options.length) {
     const add = (v, t) => { const o = document.createElement('option'); o.value = v; o.textContent = t; sel.appendChild(o); };
     add('none', '— bez punktu startu —');
-    add('geo', '📍 Moja lokalizacja');
+    add('geo', 'Moja lokalizacja');
     PL_CITIES.forEach(c => add(c[0], c[0]));
     const st = plannerSettings();
     sel.value = st.home && [...sel.options].some(o => o.value === st.home) ? st.home : 'Poznań';
@@ -94,6 +94,11 @@ function nextTrip(uid) {
 
 let homeToken = 0;
 
+const MONTHS_SHORT = ['sty', 'lut', 'mar', 'kwi', 'maj', 'cze', 'lip', 'sie', 'wrz', 'paź', 'lis', 'gru'];
+
+const ICON_ARROW = '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17L17 7M9 7h8v8"/></svg>';
+
+// Kadr na górze widoku Szczyty: najbliższa zaplanowana wyprawa, a gdy jej nie ma – najwyższy szczyt do zdobycia.
 function renderHome() {
   const box = $('homeNextBody');
   if (!box) return;
@@ -101,34 +106,31 @@ function renderHome() {
   const { next } = nextTrip(uid);
   box.innerHTML = '';
   const my = ++homeToken;
-  if (!next) {
-    const p = document.createElement('div');
-    p.className = 'empty-box';
-    p.innerHTML = '<p>Nie masz zaplanowanej wyprawy.</p>';
-    if (canEditUser(uid)) {
-      const b = document.createElement('button');
-      b.type = 'button'; b.className = 'btn btn-primary mt-3'; b.textContent = '🧭 Zaplanuj wyjazd';
-      b.onclick = () => showView('plan', { focus: true });
-      p.appendChild(b);
-    }
-    box.appendChild(p);
+  const goal = next ? null : [...KGP_PEAKS].sort((a, b) => b.height - a.height).find(p => !getRecord(uid, p.id).completed);
+  if (!next && !goal) {
+    box.innerHTML = '<p class="card-dashed empty-box">Korona Gór Polskich zdobyta. Wszystkie 28 szczytów masz za sobą.</p>';
     return;
   }
-  const { p: peak, r } = next;
-  const days = r.plan.date ? daysBetween(todayLocalISO(), r.plan.date) : null;
-  const when = days === null ? 'bez daty' : days === 0 ? 'dziś!' : days === 1 ? 'jutro' : `za ${days} dni · ${formatDatePL(r.plan.date)}`;
+  const peak = next ? next.p : goal;
+  const r = next ? next.r : null;
+  const days = r && r.plan.date ? daysBetween(todayLocalISO(), r.plan.date) : null;
+  const when = !r ? '' : days === null ? 'bez daty' : days === 0 ? 'dziś' : days === 1 ? 'jutro' : `za ${days} dni`;
+  const label = next ? 'Najbliższa wyprawa' : 'Następny cel';
   const btn = document.createElement('button');
-  btn.type = 'button'; btn.className = 'next-card';
-  btn.setAttribute('aria-label', `Najbliższa wyprawa: ${peak.name}, ${when}. Otwórz kartę szczytu.`);
-  const cover = coverPhotoFor(uid, peak.id);
-  btn.innerHTML = `<span class="next-thumb">${cover ? '<img alt="" />' : ''}</span>
-    <span class="min-w-0"><span class="next-name">${escapeHtml(peak.name)} · ${peak.height} m</span>
-    <span class="next-meta"><span class="pill">${escapeHtml(when)}</span> <span class="home-wx"></span></span>
-    <span class="next-meta">${escapeHtml(r.plan.start || bestVariant(peak).start)}</span></span>`;
+  btn.type = 'button'; btn.className = 'hero-card';
+  btn.setAttribute('aria-label', `${label}: ${peak.name}${when ? ', ' + when : ''}. Otwórz kartę szczytu.`);
+  const cover = framePhotoFor(uid, peak.id);
+  const d = r && r.plan.date;
+  const sub = [peak.range, `${peak.height} m n.p.m.`, next ? (r.plan.start || bestVariant(peak).start) : `${peak.variants.length} ${peak.variants.length === 1 ? 'trasa' : peak.variants.length < 5 ? 'trasy' : 'tras'}`].filter(Boolean).join(' · ');
+  btn.innerHTML = `${sceneSvg(peak, ['far'])}<span class="hero-poster" aria-hidden="true">${escapeHtml(peak.name.replace(/\s*\(.*\)$/, ''))}</span>${sceneSvg(peak, ['main', 'near', 'front'])}
+    ${cover ? '<img alt="" class="frame-photo frame-wait" />' : ''}<span class="hero-shade"></span>
+    <span class="hero-top"><span class="hero-tag">${label}${when ? ' · ' + escapeHtml(when) : ''}</span>${d ? `<span class="date-chip"><strong>${+d.slice(8, 10)}</strong>${MONTHS_SHORT[+d.slice(5, 7) - 1]}</span>` : `<span class="hero-nr">${peakNr(peak.id)}</span>`}</span>
+    <span class="hero-bottom"><span class="min-w-0"><span class="hero-name">${escapeHtml(peak.name)}</span><span class="hero-sub">${escapeHtml(sub)}</span><span class="hero-sub home-wx"></span></span>
+    <span class="hero-go"><span>Zobacz szczyt</span>${ICON_ARROW}</span></span>`;
   btn.onclick = () => openPeakModal(peak.id, btn);
   box.appendChild(btn);
-  if (cover) loadThumb(cover.id).then(src => { const i = btn.querySelector('img'); if (src && i && my === homeToken) i.src = src; });
-  if (r.plan.date && days >= 0 && days <= 15) getWeather(peak, r.plan.date).then(w => { const s = btn.querySelector('.home-wx'); if (s && my === homeToken) s.innerHTML = weatherInline(w); });
+  if (cover) loadThumb(cover.id).then(src => { const i = btn.querySelector('img'); if (src && i && my === homeToken) { i.src = src; i.classList.remove('frame-wait'); btn.classList.add('has-photo'); } });
+  if (d && days >= 0 && days <= 15) getWeather(peak, d).then(w => { const s = btn.querySelector('.home-wx'); if (s && my === homeToken) s.innerHTML = weatherInline(w); });
 }
 
 let planToken = 0;
@@ -137,28 +139,41 @@ function renderPlanView() {
   const box = $('planList');
   if (!box) return;
   const uid = appState.activeUserId;
+  const pair = $('planPair');
+  pair.classList.toggle('hidden', !canEditUser(uid) || ['kowadlo', 'rudawiec'].some(id => getPeakStatus(getRecord(uid, id)) !== 'todo'));
   const today = todayLocalISO();
   const list = KGP_PEAKS.map(p => ({ p, r: getRecord(uid, p.id) })).filter(x => !x.r.completed && getPeakStatus(x.r) === 'planned')
     .sort((a, b) => (a.r.plan.date || '9999').localeCompare(b.r.plan.date || '9999'));
   box.innerHTML = '';
   const my = ++planToken;
   if (!list.length) {
-    box.innerHTML = '<p class="empty-box">Nic jeszcze nie zaplanowano. Otwórz kartę szczytu i ustaw datę albo skorzystaj z planera poniżej.</p>';
+    box.innerHTML = '<p class="card-dashed empty-box">Nic jeszcze nie zaplanowano. Otwórz kartę szczytu i ustaw datę albo skorzystaj z planera poniżej.</p>';
     return;
   }
-  list.forEach(({ p, r }) => {
+  list.forEach(({ p, r }, i) => {
     const b = document.createElement('button');
-    b.type = 'button'; b.className = 'plan-row';
     const d = r.plan.date;
     const past = d && d < today;
+    const hero = i === 0;
+    b.type = 'button'; b.className = hero ? 'hero-card plan-hero' : 'plan-row';
     const items = packItems(p, r.plan, null).length;
     const packed = Array.isArray(r.plan.packed) ? r.plan.packed.length : 0;
-    b.innerHTML = `<span class="plan-date ${d ? '' : 'nodate'}">${d ? `${d.slice(8, 10)}<small>${['sty', 'lut', 'mar', 'kwi', 'maj', 'cze', 'lip', 'sie', 'wrz', 'paź', 'lis', 'gru'][+d.slice(5, 7) - 1]}</small>` : 'bez daty'}</span>
-      <span class="plan-body"><strong>${escapeHtml(p.name)} <span>· ${p.height} m</span></strong>
-      <span>${past ? '<span class="text-amber-400 font-semibold">termin minął</span> · ' : ''}${escapeHtml(r.plan.start || p.range)} · spakowane ${Math.min(packed, items)}/${items}</span>
-      <span class="plan-wx"></span></span>`;
+    const comp = (r.companions || []).map(id => (appState.users.find(x => x.id === id) || {}).name).filter(Boolean);
+    const sub = `${past ? 'termin minął · ' : ''}${escapeHtml(r.plan.start || p.range)} · ${p.height} m${comp.length ? ' · z: ' + escapeHtml(comp.join(', ')) : ''} · spakowane ${Math.min(packed, items)}/${items}`;
+    const chip = d ? `<strong>${+d.slice(8, 10)}</strong>${MONTHS_SHORT[+d.slice(5, 7) - 1]}` : 'bez daty';
+    if (hero) {
+      const cover = framePhotoFor(uid, p.id);
+      b.innerHTML = `${sceneSvg(p)}${cover ? '<img alt="" class="frame-photo frame-wait" />' : ''}<span class="hero-shade"></span>
+        <span class="hero-top"><span class="hero-tag">Najbliższe wyjście</span><span class="date-chip ${d ? '' : 'nodate'}">${chip}</span></span>
+        <span class="hero-bottom"><span class="min-w-0"><span class="hero-name">${escapeHtml(p.name)}</span><span class="hero-sub">${sub}</span><span class="hero-sub plan-wx"></span></span></span>`;
+      if (cover) loadThumb(cover.id).then(src => { const im = b.querySelector('img'); if (src && im && my === planToken) { im.src = src; im.classList.remove('frame-wait'); } });
+    } else {
+      b.innerHTML = `<span class="plan-date ${d ? '' : 'nodate'}">${chip}</span>
+        <span class="plan-body"><strong>${escapeHtml(p.name)}</strong><span>${sub}</span><span class="plan-wx"></span></span><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>`;
+    }
     b.setAttribute('aria-label', `${p.name}, ${d ? formatDatePL(d) : 'bez daty'} – otwórz kartę szczytu`);
     b.onclick = () => openPeakModal(p.id, b);
+    if (i === 1) { const h = document.createElement('p'); h.className = 'eyebrow plan-more'; h.textContent = 'Zaplanowane'; box.appendChild(h); }
     box.appendChild(b);
     if (d && !past) getWeather(p, d).then(w => { const s = b.querySelector('.plan-wx'); if (s && my === planToken) s.innerHTML = weatherInline(w); });
   });
@@ -169,20 +184,41 @@ let heroToken = 0;
 function renderModalHero(rec) {
   const peak = peakById(appState.activeModalPeakId);
   if (!peak) return;
+  const uid = appState.activeUserId;
   const st = getPeakStatus(rec);
   const badge = $('modalStatusBadge');
   badge.className = 'status-badge' + (st === 'completed' ? ' st-done' : st === 'planned' ? ' st-plan' : '');
-  badge.textContent = st === 'completed' ? `✓ Zdobyty${rec.completedDate ? ' ' + formatDatePL(rec.completedDate) : ''}`
-    : st === 'planned' ? `📅 Zaplanowany${rec.plan.date ? ' · ' + formatDatePL(rec.plan.date) : ''}` : 'Do zdobycia';
-  const cover = coverPhotoFor(appState.activeUserId, peak.id);
+  badge.textContent = st === 'completed' ? `Zdobyty${rec.completedDate ? ' ' + formatDatePL(rec.completedDate) : ''}`
+    : st === 'planned' ? `Zaplanowany${rec.plan.date ? ' · ' + formatDatePL(rec.plan.date) : ''}` : 'Do zdobycia';
+  $('modalStatusBig').textContent = st === 'completed' ? 'Zdobyty' : st === 'planned' ? 'Zaplanowany' : 'Do zdobycia';
+  const stamp = $('modalStamp');
+  stamp.classList.toggle('hidden', st !== 'completed');
+  if (st === 'completed') {
+    const k = rec.completedDate || '';
+    const nth = KGP_PEAKS.filter(p => { const r = getRecord(uid, p.id), kd = r.completedDate || ''; return r.completed && (kd < k || (kd === k && p.id <= peak.id)); }).length;
+    stamp.innerHTML = `<span>Zdobyty</span><strong>${nth < 10 ? '0' : ''}${nth} / ${PEAK_COUNT}</strong>`;
+  }
+  const others = appState.users.filter(u => u.id !== uid && getRecord(u.id, peak.id).completed).map(u => u.name);
+  $('modalTeamTitle').textContent = `Ekipa: ${peak.name.replace(/\s*\(.*\)$/, '')}`;
+  $('modalTeamInfo').textContent = others.length ? `Byli tu: ${others.join(', ')}.` : (rec.completed ? 'Nikt inny z ekipy jeszcze tu nie był.' : 'Nikt z ekipy jeszcze tu nie był. Możesz być pierwszy.');
+  const hero = $('modalHero');
+  if (hero.dataset.scene !== peak.id) {
+    hero.dataset.scene = peak.id;
+    const s = peakScene(peak), ax = s.ax, ay = s.ay + 6;
+    const route = `M${ax + 64} 116 Q${ax + 38} 104 ${ax + 30} 84 T${ax + 11} ${ay + 26} T${ax} ${ay}`;
+    $('modalHeroFar').innerHTML = sceneSvg(peak, ['far']);
+    $('modalHeroNear').innerHTML = sceneSvg(peak, ['main', 'near', 'front'], `<path d="${route}" fill="none" stroke="#F1EBDD" stroke-width="2.5" stroke-dasharray="2 7" stroke-linecap="round" vector-effect="non-scaling-stroke"/>`)
+      + `<span class="summit-dot" style="left:${(ax / 2).toFixed(1)}%;top:${(ay / 1.2).toFixed(1)}%"></span>`;
+  }
+  const cover = framePhotoFor(uid, peak.id);
   const img = $('modalHeroImg');
   const my = ++heroToken;
-  if (!cover) { img.style.backgroundImage = ''; img.classList.add('no-photo'); img.dataset.pid = ''; return; }
+  if (!cover) { img.style.backgroundImage = ''; img.dataset.pid = ''; hero.classList.remove('has-photo'); return; }
   if (img.dataset.pid === cover.id) return;
   img.dataset.pid = cover.id;
   loadPhotoData(cover.id).then(du => {
     if (my !== heroToken) return;
-    if (du) { img.style.backgroundImage = `url("${du}")`; img.classList.remove('no-photo'); }
+    if (du) { img.style.backgroundImage = `url("${du}")`; hero.classList.add('has-photo'); }
   });
 }
 
@@ -210,11 +246,11 @@ function renderModalActions(rec) {
       const [ico, txt] = WX_CODES[w.code] || ['🌡️', 'Prognoza'];
       wx.querySelector('.wx-big').textContent = ico;
       const warn = weatherWarnings(w)[0];
-      wx.querySelector('.act-wx').innerHTML = `${escapeHtml(txt)} · ${fmtNum(w.tmin)}…${fmtNum(w.tmax)}°C · porywy ${fmtNum(w.gust)} km/h${warn ? `<br><span class="text-amber-400 font-semibold">⚠️ ${escapeHtml(warn)}</span>` : ''}`;
+      wx.querySelector('.act-wx').innerHTML = `${escapeHtml(txt)} · ${fmtNum(w.tmin)}…${fmtNum(w.tmax)}°C · porywy ${fmtNum(w.gust)} km/h${warn ? `<br><span class="wx-alert">Uwaga: ${escapeHtml(warn)}</span>` : ''}`;
     });
   }
   if (!edit) {
-    if (st === 'completed') { row.appendChild(btn('📤 Udostępnij', 'btn-secondary', () => sharePeakImage())); box.appendChild(row); }
+    if (st === 'completed') { row.appendChild(btn('Udostępnij', 'btn-secondary', () => sharePeakImage())); box.appendChild(row); }
     return;
   }
   const markDone = async () => {
@@ -223,16 +259,16 @@ function renderModalActions(rec) {
     switchModalTab('entry');
   };
   if (st === 'todo') {
-    row.appendChild(btn('📅 Zaplanuj wyprawę', 'btn-primary', () => { switchModalTab('route'); setTimeout(() => $('planDateInput').focus(), 50); }));
-    row.appendChild(btn('✓ Oznacz jako zdobyty', 'btn-secondary', markDone));
+    row.appendChild(btn('Zaplanuj wyprawę', 'btn-primary', () => { switchModalTab('route'); setTimeout(() => $('planDateInput').focus(), 50); }));
+    row.appendChild(btn('Oznacz jako zdobyty', 'btn-secondary', markDone));
   } else if (st === 'planned') {
-    row.appendChild(btn('✓ Zdobyty!', 'btn-primary', markDone));
+    row.appendChild(btn('Zdobyty!', 'btn-primary', markDone));
     const items = packItems(peak, rec.plan, null).length;
     const packed = Array.isArray(rec.plan.packed) ? Math.min(rec.plan.packed.length, items) : 0;
-    row.appendChild(btn(`🎒 Lista do zabrania · ${packed}/${items}`, 'btn-secondary', () => { switchModalTab('route'); setTimeout(() => $('packList').scrollIntoView({ block: 'start', behavior: 'smooth' }), 60); }));
+    row.appendChild(btn(`Lista do zabrania · ${packed}/${items}`, 'btn-secondary', () => { switchModalTab('route'); setTimeout(() => $('packList').scrollIntoView({ block: 'start', behavior: 'smooth' }), 60); }));
   } else {
-    row.appendChild(btn('📷 Dodaj zdjęcie', 'btn-primary', () => $('heroPhotoInput').click()));
-    row.appendChild(btn('📤 Udostępnij', 'btn-secondary', () => sharePeakImage()));
+    row.appendChild(btn('Dodaj zdjęcie', 'btn-primary', () => $('heroPhotoInput').click()));
+    row.appendChild(btn('Udostępnij', 'btn-secondary', () => sharePeakImage()));
   }
   box.appendChild(row);
 }
@@ -244,12 +280,12 @@ function renderPeakMenu(rec) {
   m.innerHTML = '';
   const add = (label, fn) => { const b = document.createElement('button'); b.type = 'button'; b.setAttribute('role', 'menuitem'); b.className = 'menu-item'; b.textContent = label; b.onclick = () => { closePeakMenu(); fn(); }; m.appendChild(b); };
   const hasTrack = rec.workout && Array.isArray(rec.workout.trackPoints) && rec.workout.trackPoints.length >= 2;
-  if (rec.completed) add('📤 Udostępnij', () => sharePeakImage());
-  if (rec.plan.date) add('📅 Dodaj do kalendarza', () => exportPlanIcs());
-  if (hasTrack) add('🗺️ Pokaż mój ślad na mapie', () => showTrackOnMap());
-  if (hasTrack) add('⬇️ Pobierz ślad GPX', () => exportSavedTrackAsGpx());
-  add('🧭 Mapa turystyczna ↗', () => window.open($('openMapyComBtn').href, '_blank', 'noopener,noreferrer'));
-  add('🔗 Opis w Atlasie KGP ↗', () => window.open(kgpUrl(peak), '_blank', 'noopener,noreferrer'));
+  if (rec.completed) add('Udostępnij', () => sharePeakImage());
+  if (rec.plan.date) add('Dodaj do kalendarza', () => exportPlanIcs());
+  if (hasTrack) add('Pokaż mój ślad na mapie', () => showTrackOnMap());
+  if (hasTrack) add('Pobierz ślad GPX', () => exportSavedTrackAsGpx());
+  add('Mapa turystyczna', () => window.open($('openMapyComBtn').href, '_blank', 'noopener,noreferrer'));
+  add('Opis w Atlasie KGP', () => window.open(kgpUrl(peak), '_blank', 'noopener,noreferrer'));
 }
 
 function togglePeakMenu() {
@@ -497,3 +533,5 @@ function refreshModalChrome() {
     renderModalActions(rec);
   }, 30);
 }
+
+function planPair() { openPeakModal('kowadlo', $('planPairBtn')); switchModalTab('route'); setTimeout(() => $('planDateInput').focus(), 50); }

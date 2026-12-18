@@ -321,7 +321,7 @@ async function runPlanner(e) {
     return region === 'all' || String(p.region || '').startsWith(region);
   });
   const out = $('plResults');
-  if (!cands.length) { out.innerHTML = '<p class="text-sm text-slate-300">W tym rejonie nie ma już szczytów do zdobycia. 🎉</p>'; plannerTrips = []; return; }
+  if (!cands.length) { out.innerHTML = '<p class="text-sm text-slate-300">W tym rejonie nie ma już szczytów do zdobycia.</p>'; plannerTrips = []; return; }
   const trips = cands.map(seed => buildTrip(seed, cands, D, H, maxKm, home));
   trips.sort((a, b) => b.count - a.count || (a.homeKm + a.inter) - (b.homeKm + b.inter));
   const seen = new Set();
@@ -372,13 +372,13 @@ function renderPlannerResults(home) {
     act.className = 'flex flex-wrap justify-end gap-2 mt-3';
     const ics = document.createElement('button');
     ics.type = 'button'; ics.className = 'btn btn-secondary';
-    ics.textContent = '📅 Do kalendarza';
+    ics.textContent = 'Do kalendarza';
     ics.onclick = () => exportTripIcs(ti);
     act.appendChild(ics);
     if (canPlan) {
       const ap = document.createElement('button');
       ap.type = 'button'; ap.className = 'btn btn-primary';
-      ap.textContent = '📅 Wpisz do planu';
+      ap.textContent = 'Wpisz do planu';
       ap.onclick = () => applyPlannerTrip(ti);
       act.appendChild(ap);
     }
@@ -451,7 +451,7 @@ function drawMapTracks() {
   const tracks = userTracks(appState.activeUserId);
   const on = tracksShown();
   if (btn) {
-    btn.textContent = `🥾 Moje ślady (${tracks.length})`;
+    btn.textContent = `Moje ślady · ${tracks.length}`;
     btn.setAttribute('aria-pressed', String(on));
     btn.classList.toggle('chip-on', on);
   }
@@ -465,7 +465,7 @@ function drawMapTracks() {
     info.style.cssText = 'font-family:inherit;min-width:180px;';
     info.innerHTML = `<div style="font-weight:800;font-size:14px">${escapeHtml(peak.name)}</div>
       <div style="font-size:12px;color:var(--pop-muted)">${escapeHtml(formatDatePL(rec.completedDate) || 'bez daty')}${w.dist ? ' · ' + escapeHtml(w.dist) + ' km' : ''}${w.elev ? ' · +' + escapeHtml(w.elev) + ' m' : ''}</div>`;
-    L.polyline(pts.map(q => [q[0], q[1]]), { color: '#e11d48', weight: 4, opacity: 0.9 }).bindPopup(info).addTo(leafletTracksLayer);
+    L.polyline(pts.map(q => [q[0], q[1]]), { color: '#D9480F', weight: 4, opacity: 0.95 }).bindPopup(info).addTo(leafletTracksLayer);
   });
 }
 
@@ -539,7 +539,7 @@ function checkNewBadges() {
   try { localStorage.setItem(key, JSON.stringify(earned.map(b => b.id))); } catch (_) {  }
   if (!Array.isArray(prev)) return;
   const fresh = earned.filter(b => !prev.includes(b.id));
-  if (fresh.length) setTimeout(() => showToast(`🏅 Nowa odznaka: ${fresh.map(b => b.icon + ' ' + b.name).join(', ')}`), 400);
+  if (fresh.length) setTimeout(() => showToast(`Nowa odznaka: ${fresh.map(b => b.icon + ' ' + b.name).join(', ')}`), 400);
 }
 
 function switchAchTabBase(t) {
@@ -564,13 +564,15 @@ function renderAchievements() {
   h.innerHTML = '';
   const sum = document.createElement('div');
   sum.className = 'ach-sum';
-  sum.innerHTML = `<div><strong>${st.peaks}</strong><span>${plural(st.peaks, 'szczyt', 'szczyty', 'szczytów')}</span></div>
+  sum.innerHTML = `<div><strong>${st.peaks}</strong><span>${plural(st.peaks, 'zdobyty', 'zdobyte', 'zdobytych')}</span></div>
+    <div><strong>${fmtInt(done.reduce((a, x) => a + x.p.height, 0))} m</strong><span>suma wysokości</span></div>
+    <div><strong>${PEAK_COUNT - st.peaks}</strong><span>zostało</span></div>
     <div><strong>${st.days}</strong><span>${plural(st.days, 'dzień', 'dni', 'dni')} w górach</span></div>
     <div><strong>${fmtInt(st.km)}</strong><span>km</span></div>
     <div><strong>+${fmtInt(st.asc)}</strong><span>m przewyższenia</span></div>`;
   h.appendChild(sum);
   if (!done.length) {
-    const e = document.createElement('p'); e.className = 'text-sm text-slate-300 mt-4'; e.textContent = 'Historia pojawi się po zdobyciu pierwszego szczytu.'; h.appendChild(e);
+    const e = document.createElement('p'); e.className = 'card-dashed empty-box'; e.textContent = 'Historia pojawi się po zdobyciu pierwszego szczytu.'; h.appendChild(e);
   }
   const groups = new Map();
   done.forEach(x => { const y = /^\d{4}/.test(x.r.completedDate || '') ? x.r.completedDate.slice(0, 4) : 'Bez daty'; if (!groups.has(y)) groups.set(y, []); groups.get(y).push(x); });
@@ -586,16 +588,18 @@ function renderAchievements() {
       const b = document.createElement('button');
       b.type = 'button'; b.className = 'ach-item';
       b.setAttribute('aria-label', `${p.name}, ${formatDatePL(r.completedDate) || 'bez daty'} – otwórz kartę szczytu`);
-      const cover = coverPhotoFor(uid, p.id);
+      const frame = frameInner(uid, p, ['far', 'main', 'near']);
+      const cover = frame.cover;
       const comp = r.companions.map(id => (appState.users.find(x => x.id === id) || {}).name).filter(Boolean);
       const stats = [r.workout.dist ? r.workout.dist + ' km' : '', r.workout.elev ? '+' + r.workout.elev + ' m' : '', r.workout.time || ''].filter(Boolean).join(' · ');
-      b.innerHTML = `<span class="ach-thumb" ${cover ? `data-cover="${escapeHtml(cover.id)}"` : ''}>${cover ? '<img alt="" />' : '⛰️'}</span>
-        <span class="ach-body"><span class="ach-date">${escapeHtml(formatDatePL(r.completedDate) || 'bez daty')}</span>
-        <strong>${escapeHtml(p.name)} <span class="ach-h">${p.height} m</span></strong>
-        <span class="ach-meta">${escapeHtml(p.range)}${stats ? ' · ' + escapeHtml(stats) : ''}${comp.length ? ' · z: ' + escapeHtml(comp.join(', ')) : ''}</span></span>`;
+      b.innerHTML = `<span class="ach-thumb" ${cover ? `data-cover="${escapeHtml(cover.id)}"` : ''}>${frame.html}</span>
+        <span class="ach-body"><strong>${escapeHtml(p.name)}</strong>
+        <span class="ach-meta">${escapeHtml(p.range)} · ${p.height} m${stats ? ' · ' + escapeHtml(stats) : ''}</span>
+        <span class="ach-date">${escapeHtml(formatDatePL(r.completedDate) || 'bez daty')}${comp.length ? ' · z: ' + escapeHtml(comp.join(', ')) : ' · solo'}</span></span>
+        <span class="ach-stamp"><svg class="ico" viewBox="0 0 24 24" role="img" aria-label="Zdobyty"><path d="M5 12l5 5 9-10"/></svg></span>`;
       b.onclick = () => { closeAchievements(); openPeakModal(p.id, null); };
       li.appendChild(b); ol.appendChild(li);
-      if (cover) loadThumb(cover.id).then(src => { const img = b.querySelector('img'); if (src && img) img.src = src; });
+      if (cover) loadThumb(cover.id).then(src => { const img = b.querySelector('img'); if (src && img) { img.src = src; img.classList.remove('frame-wait'); } });
     });
     sec.appendChild(ol);
     h.appendChild(sec);
@@ -604,7 +608,7 @@ function renderAchievements() {
   const list = badgesFor(uid);
   const g = $('achPanel_badges');
   const earned = list.filter(b => b.earned).length;
-  g.innerHTML = `<p class="text-sm text-slate-300 mb-3">Zdobyte odznaki: <strong>${earned}/${list.length}</strong></p>`;
+  g.innerHTML = `<p class="eyebrow mb-3">Zdobyte odznaki: ${earned} / ${list.length}</p>`;
   const grid = document.createElement('ul');
   grid.className = 'badge-grid';
   list.forEach(b => {
@@ -613,7 +617,7 @@ function renderAchievements() {
     const pct = Math.round(100 * b.cur / b.goal);
     li.innerHTML = `<span class="badge-ico" aria-hidden="true">${b.icon}</span><strong>${escapeHtml(b.name)}</strong>
       <span class="badge-desc">${escapeHtml(b.desc)}</span>
-      ${b.earned ? '<span class="badge-state">✓ zdobyta</span>' : `<span class="badge-bar" role="progressbar" aria-label="Postęp: ${b.cur} z ${b.goal}" aria-valuemin="0" aria-valuemax="${b.goal}" aria-valuenow="${b.cur}"><span style="width:${pct}%"></span></span><span class="badge-state">${fmtInt(b.cur)} / ${fmtInt(b.goal)}</span>`}`;
+      ${b.earned ? '<span class="badge-state">Zdobyta</span>' : `<span class="badge-bar" role="progressbar" aria-label="Postęp: ${b.cur} z ${b.goal}" aria-valuemin="0" aria-valuemax="${b.goal}" aria-valuenow="${b.cur}"><span style="width:${pct}%"></span></span><span class="badge-state">${fmtInt(b.cur)} / ${fmtInt(b.goal)}</span>`}`;
     grid.appendChild(li);
   });
   g.appendChild(grid);
@@ -637,16 +641,42 @@ function renderRanking() {
   rows.sort((a, b) => val(b.s) - val(a.s) || a.u.name.localeCompare(b.u.name, 'pl'));
   const max = Math.max(1, ...rows.map(r => val(r.s)));
   box.innerHTML = '';
-  let place = 0, prev = null;
+  let place = 0, prev = null, mine = null, ahead = null;
+  const me = myUserId();
   rows.forEach((r, i) => {
     if (val(r.s) !== prev) { place = i + 1; prev = val(r.s); }
+    if (r.u.id === me) { mine = { place, r }; ahead = place > 1 ? rows.filter(x => val(x.s) > val(r.s)).pop() : null; }
     const li = document.createElement('li');
     li.className = 'rank-row';
-    const medal = val(r.s) > 0 ? ({ 1: '🥇', 2: '🥈', 3: '🥉' }[place] || place + '.') : '–';
-    li.innerHTML = `<span class="rank-pos">${medal}</span>
-      <span class="rank-name"><span class="rank-dot" style="background:${safeColor(r.u.color)}"></span>${escapeHtml(r.u.name)}</span>
-      <span class="rank-bar"><span style="width:${Math.round(100 * val(r.s) / max)}%;background:${safeColor(r.u.color)}"></span></span>
+    const pos = val(r.s) > 0 ? (place < 10 ? '0' : '') + place : '–';
+    li.innerHTML = `<span class="rank-pos">${pos}</span>
+      <span class="rank-av" style="background:${safeColor(r.u.color)};color:${inkOn(r.u.color)}" aria-hidden="true">${escapeHtml(r.u.name.slice(0, 1).toUpperCase())}</span>
+      <span class="rank-mid"><span class="rank-name">${escapeHtml(r.u.name)}</span>
+      <span class="rank-bar"><span style="width:${Math.round(100 * val(r.s) / max)}%"></span></span></span>
       <span class="rank-val">${fmt(r.s)}</span>`;
+    box.appendChild(li);
+  });
+  const card = $('teamPlace');
+  card.classList.toggle('hidden', !mine || rows.length < 2);
+  if (mine && rows.length >= 2) {
+    const diff = ahead ? val(ahead.s) - val(mine.r.s) : 0;
+    const unit = metric === 'km' ? 'km' : metric === 'peaks' ? plural(diff, 'szczytu', 'szczytów', 'szczytów') : 'm';
+    card.innerHTML = `<span class="place-nr">${mine.place < 10 ? '0' : ''}${mine.place}</span><span class="min-w-0"><strong>Jesteś na ${mine.place}. miejscu</strong>
+      <span>${ahead ? `${escapeHtml(ahead.u.name)} jest przed Tobą o ${fmtInt(diff)} ${unit}` : 'Prowadzisz w ekipie'}</span></span>`;
+  }
+  renderTeamRecent();
+}
+
+function renderTeamRecent() {
+  const box = $('teamRecent');
+  if (!box) return;
+  const items = appState.users.flatMap(u => KGP_PEAKS.map(p => ({ u, p, r: getRecord(u.id, p.id) })).filter(x => x.r.completed && x.r.completedDate))
+    .sort((a, b) => b.r.completedDate.localeCompare(a.r.completedDate)).slice(0, 5);
+  box.innerHTML = items.length ? '' : '<li class="recent-empty">Nikt w ekipie nie ma jeszcze zdobytego szczytu z datą.</li>';
+  items.forEach(({ u, p, r }) => {
+    const li = document.createElement('li');
+    li.className = 'recent-row';
+    li.innerHTML = `<span class="recent-dot" aria-hidden="true"></span><span class="recent-txt"><strong>${escapeHtml(u.name)}</strong> na szczycie: ${escapeHtml(p.name)}</span><span class="recent-date">${escapeHtml(formatDatePL(r.completedDate))}</span>`;
     box.appendChild(li);
   });
 }
@@ -657,7 +687,7 @@ function renderGoals() {
   const goals = appState.users.flatMap(u => sanitizeGoals(u.goals).map(g => ({ ...g, owner: u })))
     .sort((a, b) => a.deadline.localeCompare(b.deadline));
   box.innerHTML = '';
-  if (!goals.length) { box.innerHTML = '<p class="text-xs text-slate-400">Brak wspólnych celów. Dodaj pierwszy poniżej.</p>'; }
+  if (!goals.length) { box.innerHTML = '<p class="peak-note">Brak wspólnych celów. Dodaj pierwszy poniżej.</p>'; }
   const today = todayLocalISO();
   goals.forEach(g => {
     const peaks = g.scope === 'all' ? KGP_PEAKS : KGP_PEAKS.filter(p => String(p.region || '').startsWith(g.scope));
@@ -668,12 +698,12 @@ function renderGoals() {
     const per = appState.users.map(u => {
       const d = peaks.filter(p => getRecord(u.id, p.id).completed).length;
       return `<div class="goal-row"><span class="rank-name"><span class="rank-dot" style="background:${safeColor(u.color)}"></span>${escapeHtml(u.name)}</span>
-        <span class="rank-bar"><span style="width:${Math.round(100 * d / peaks.length)}%;background:${safeColor(u.color)}"></span></span><span class="rank-val">${d}/${peaks.length}</span></div>`;
+        <span class="rank-bar"><span style="width:${Math.round(100 * d / peaks.length)}%"></span></span><span class="rank-val">${d}/${peaks.length}</span></div>`;
     }).join('');
     const done = all === peaks.length;
     card.innerHTML = `<div class="flex flex-wrap items-start justify-between gap-2">
-        <div><strong class="text-slate-50">🎯 ${escapeHtml(g.title || GOAL_SCOPES[g.scope])}</strong>
-        <p class="text-xs text-slate-400">${escapeHtml(GOAL_SCOPES[g.scope])} · do ${escapeHtml(formatDatePL(g.deadline))} · ${done ? '<span class="text-emerald-400 font-semibold">cel osiągnięty! 🎉</span>' : left >= 0 ? `zostało ${left} ${plural(left, 'dzień', 'dni', 'dni')}` : '<span class="text-amber-400 font-semibold">termin minął</span>'} · dodał(a): ${escapeHtml(g.owner.name)}</p></div>
+        <div><strong class="goal-title">${escapeHtml(g.title || GOAL_SCOPES[g.scope])}</strong>
+        <p class="text-xs text-slate-400">${escapeHtml(GOAL_SCOPES[g.scope])} · do ${escapeHtml(formatDatePL(g.deadline))} · ${done ? '<span class="text-emerald-400 font-semibold">cel osiągnięty</span>' : left >= 0 ? `zostało ${left} ${plural(left, 'dzień', 'dni', 'dni')}` : '<span class="text-amber-400 font-semibold">termin minął</span>'} · dodał(a): ${escapeHtml(g.owner.name)}</p></div>
       </div>
       <div class="mt-2 space-y-1">${per}</div>
       <p class="text-xs text-slate-300 mt-2">Zdobyte przez wszystkich: <strong>${all}/${peaks.length}</strong></p>`;
@@ -768,7 +798,7 @@ async function renderPackList() {
   const packed = new Set(Array.isArray(rec.plan.packed) ? rec.plan.packed : []);
   const done = items.filter(i => packed.has(i.id)).length;
   const ro = !canEditUser(uid);
-  box.innerHTML = `<div class="flex items-center justify-between gap-2 mb-2"><h3 class="text-sm font-bold text-slate-50">🎒 Lista do zabrania</h3>
+  box.innerHTML = `<div class="flex items-center justify-between gap-2 mb-2"><h3 class="text-sm font-bold text-slate-50">Lista do zabrania</h3>
     <span class="text-xs text-slate-300" aria-live="polite">${done}/${items.length} spakowane</span></div>
     <p class="text-xs text-slate-400 mb-2">Dopasowana do szczytu, pory roku${w && !w.error && !w.tooFar && !w.past ? ' i prognozy' : ''}.</p>`;
   const ul = document.createElement('ul');
@@ -969,17 +999,64 @@ async function atSummit() {
   }
   if (appState.activeUserId !== me) { appState.activeUserId = me; await metaSet('activeUserId', me); applyAccountUi(); renderUserSelect(); }
   const rec = getRecord(me, p.id);
-  if (!rec.completed) {
-    const ok = await uiConfirm(`Jesteś na szczycie ${p.name} (${p.height} m)! 🎉\n\nOznaczyć jako zdobyty dzisiaj (${formatDatePL(todayLocalISO())}) i zrobić zdjęcie?`, { okText: 'Tak, zdobyty!' });
-    if (!ok) return;
-    await updateRecord(me, p.id, 'core', r => { r.completed = true; r.completedDate = todayLocalISO(); r.autoFrom = ''; });
-    renderUserSelect(); updateStatsPanel(); renderCurrentView();
-    const n = KGP_PEAKS.filter(x => getRecord(me, x.id).completed).length;
-    showToast(`Gratulacje! ${p.name} zdobyta – ${n}/${PEAK_COUNT}.`);
-  } else {
-    showToast(`${p.name} masz już zdobytą – możesz dodać zdjęcie.`);
-  }
-  openPeakModal(p.id, btn);
+  if (!rec.completed) { openSummit(p, dTxt, btn); return; }
+  showToast(`${p.name} masz już zdobytą – możesz dodać zdjęcie.`);
+  openSummitPhotos(p.id, btn);
+}
+
+let summitPeakId = null, summitWith = new Set();
+
+// Ekran „Jestem na szczycie”: potwierdzenie zdobycia z datą i towarzyszami.
+function openSummit(peak, dTxt, returnEl) {
+  const me = myUserId();
+  summitPeakId = peak.id; summitWith = new Set();
+  $('summitScene').innerHTML = sceneSvg(peak);
+  $('summitMeta').textContent = `${peak.range} | ${peak.height} m n.p.m.`;
+  const n = KGP_PEAKS.filter(x => getRecord(me, x.id).completed).length + 1;
+  $('summitStamp').innerHTML = `<span>Zdobyty</span><strong>${n < 10 ? '0' : ''}${n} / ${PEAK_COUNT}</strong>`;
+  $('summitPeakName').textContent = peak.name;
+  $('summitGps').textContent = `GPS: jesteś przy wierzchołku (${dTxt})`;
+  $('summitDate').value = todayLocalISO();
+  $('summitDate').max = todayLocalISO();
+  const others = appState.users.filter(u => u.id !== me);
+  $('summitWithBox').classList.toggle('hidden', !others.length);
+  const box = $('summitWith');
+  box.innerHTML = '';
+  others.forEach(u => {
+    const b = document.createElement('button');
+    b.type = 'button'; b.className = 'chip'; b.textContent = u.name; b.setAttribute('aria-pressed', 'false');
+    b.onclick = () => { const on = !summitWith.has(u.id); if (on) summitWith.add(u.id); else summitWith.delete(u.id); b.setAttribute('aria-pressed', String(on)); };
+    box.appendChild(b);
+  });
+  openOverlayModal('summitModal', returnEl);
+}
+
+function closeSummit() { summitPeakId = null; closeOverlayModal('summitModal'); }
+
+async function confirmSummit() {
+  const me = myUserId(), peakId = summitPeakId;
+  const p = peakById(peakId);
+  if (!p || !me) return;
+  const date = $('summitDate').value || todayLocalISO();
+  const withIds = [...summitWith];
+  $('summitOk').disabled = true;
+  try {
+    await updateRecord(me, peakId, 'core', r => { r.completed = true; r.completedDate = date; r.autoFrom = ''; });
+    if (withIds.length) await updateRecord(me, peakId, 'core', r => { r.companions = [...new Set([...r.companions, ...withIds])]; });
+    for (const id of withIds) await updateRecord(id, peakId, 'core', r => {
+      r.companions = [...new Set([...r.companions, me])];
+      if (!r.completed) { r.completed = true; r.completedDate = date; r.autoFrom = me; }
+    }, { companion: true });
+  } finally { $('summitOk').disabled = false; }
+  closeSummit();
+  renderUserSelect(); updateStatsPanel(); renderCurrentView();
+  const n = KGP_PEAKS.filter(x => getRecord(me, x.id).completed).length;
+  showToast(`Gratulacje! ${p.name} – ${n}/${PEAK_COUNT}.`);
+  openSummitPhotos(peakId, $('atSummitBtn'));
+}
+
+function openSummitPhotos(peakId, btn) {
+  openPeakModal(peakId, btn);
   switchModalTab('photos');
   const cam = $('cameraBtn');
   if (cam) { cam.classList.add('pulse-once'); setTimeout(() => cam.focus(), 120); }
