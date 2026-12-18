@@ -2855,7 +2855,7 @@ textarea.field { min-height: 96px; }
 .pill { background: var(--surface-2); color: var(--accent-ink); font-size: 12px; font-weight: 600; padding: 2px 10px; }
 .rank-badge { background: transparent; border: 1px solid var(--border); color: var(--ink-2); font-size: 12px; font-weight: 600; padding: 4px 12px; }
 #toastBox { background: var(--cream); color: var(--on-cream); border: 0; border-radius: 16px; box-shadow: none; font-size: 14px; }
-#toastBox:not(.hidden) { bottom: calc(96px + env(safe-area-inset-bottom)); left: 16px; right: 16px; text-align: center; }
+#toastBox:not(.hidden) { top: calc(12px + env(safe-area-inset-top)); bottom: auto; left: 16px; right: 16px; text-align: center; }
 .about-peak { border: 1px solid var(--line); border-radius: 20px; padding: 10px 16px; }
 .about-peak summary { font-size: 15px; font-weight: 600; min-height: 44px; }
 .drop-zone { border: 1px dashed var(--border); border-radius: 24px; }
@@ -2917,7 +2917,7 @@ textarea.field { min-height: 96px; }
   .view-narrow { max-width: 760px; }
   .fab { display: none; }
   #roBanner { margin: 16px 32px 0; }
-  #toastBox:not(.hidden) { left: auto; right: 24px; bottom: 24px; max-width: 420px; }
+  #toastBox:not(.hidden) { top: auto; left: auto; right: 24px; bottom: 24px; max-width: 420px; }
 }
 @media (min-width: 768px) and (max-width: 1023px) { .view-title { font-size: 72px; } }
 /* kadr: niebo, profil góry, zdjęcie */
@@ -3132,4 +3132,27 @@ input[type="checkbox"] { accent-color: #7C8F2B; }
   .peak-desc { font-size: 15px; line-height: 1.45; }
   .var-btn, .var-btn-on { min-height: 62px; gap: 12px; }
   .var-name { font-size: 15px; } .var-meta { font-size: 13px; }
+}
+/* ekran „Jestem na szczycie” */
+.summit-sheet { max-width: 440px; margin-block: 16px; background: var(--bg); border: 0; border-radius: 32px; }
+.summit-hero { position: relative; height: 400px; overflow: hidden; background: var(--sky); color: #F1EBDD; }
+.summit-hero .hero-layer { height: 58%; }
+.summit-hero .hero-meta { text-align: right; }
+.summit-title { position: absolute; left: 16px; top: 84px; margin: 0; font: 400 60px/1.05 var(--display); text-transform: uppercase; color: #F1EBDD; }
+.summit-hero .stamp { left: auto; right: 22px; bottom: 60px; transform: rotate(10deg); }
+.summit-body { position: relative; margin-top: -28px; border-radius: 28px 28px 0 0; background: var(--bg); padding: 20px 16px 16px; display: flex; flex-direction: column; gap: 12px; }
+.summit-peak { display: flex; align-items: center; gap: 12px; min-height: 64px; padding: 10px 14px; border-radius: 20px; background: var(--surface); }
+.summit-pin { width: 40px; height: 40px; border-radius: 20px; background: var(--lime); color: var(--on-accent); display: flex; align-items: center; justify-content: center; flex: none; }
+.summit-name { margin: 0; font-size: 17px; font-weight: 600; }
+.summit-gps { margin: 0; font-size: 13px; color: var(--lime-ink); }
+.summit-with { display: flex; flex-wrap: wrap; gap: 8px; }
+.summit-ok { min-height: 56px; font-size: 17px; margin-top: 4px; }
+#dialogModal { background: var(--overlay); -webkit-backdrop-filter: none; backdrop-filter: none; }
+#dialogMessage { font-size: 16px; color: var(--ink-2); }
+@media (max-width: 767px) {
+  #summitModal.overlay { padding: 0 !important; }
+  .summit-sheet { max-width: none; margin: 0; border-radius: 0; min-height: 100%; display: flex; flex-direction: column; }
+  .summit-hero { height: 440px; }
+  .summit-body { flex: 1; }
+  .summit-ok { margin-top: auto; }
 }

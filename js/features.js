@@ -969,17 +969,64 @@ async function atSummit() {
   }
   if (appState.activeUserId !== me) { appState.activeUserId = me; await metaSet('activeUserId', me); applyAccountUi(); renderUserSelect(); }
   const rec = getRecord(me, p.id);
-  if (!rec.completed) {
-    const ok = await uiConfirm(`Jesteś na szczycie ${p.name} (${p.height} m)! 🎉\n\nOznaczyć jako zdobyty dzisiaj (${formatDatePL(todayLocalISO())}) i zrobić zdjęcie?`, { okText: 'Tak, zdobyty!' });
-    if (!ok) return;
-    await updateRecord(me, p.id, 'core', r => { r.completed = true; r.completedDate = todayLocalISO(); r.autoFrom = ''; });
-    renderUserSelect(); updateStatsPanel(); renderCurrentView();
-    const n = KGP_PEAKS.filter(x => getRecord(me, x.id).completed).length;
-    showToast(`Gratulacje! ${p.name} zdobyta – ${n}/${PEAK_COUNT}.`);
-  } else {
-    showToast(`${p.name} masz już zdobytą – możesz dodać zdjęcie.`);
-  }
-  openPeakModal(p.id, btn);
+  if (!rec.completed) { openSummit(p, dTxt, btn); return; }
+  showToast(`${p.name} masz już zdobytą – możesz dodać zdjęcie.`);
+  openSummitPhotos(p.id, btn);
+}
+
+let summitPeakId = null, summitWith = new Set();
+
+// Ekran „Jestem na szczycie”: potwierdzenie zdobycia z datą i towarzyszami.
+function openSummit(peak, dTxt, returnEl) {
+  const me = myUserId();
+  summitPeakId = peak.id; summitWith = new Set();
+  $('summitScene').innerHTML = sceneSvg(peak);
+  $('summitMeta').textContent = `${peak.range} | ${peak.height} m n.p.m.`;
+  const n = KGP_PEAKS.filter(x => getRecord(me, x.id).completed).length + 1;
+  $('summitStamp').innerHTML = `<span>Zdobyty</span><strong>${n < 10 ? '0' : ''}${n} / ${PEAK_COUNT}</strong>`;
+  $('summitPeakName').textContent = peak.name;
+  $('summitGps').textContent = `GPS: jesteś przy wierzchołku (${dTxt})`;
+  $('summitDate').value = todayLocalISO();
+  $('summitDate').max = todayLocalISO();
+  const others = appState.users.filter(u => u.id !== me);
+  $('summitWithBox').classList.toggle('hidden', !others.length);
+  const box = $('summitWith');
+  box.innerHTML = '';
+  others.forEach(u => {
+    const b = document.createElement('button');
+    b.type = 'button'; b.className = 'chip'; b.textContent = u.name; b.setAttribute('aria-pressed', 'false');
+    b.onclick = () => { const on = !summitWith.has(u.id); if (on) summitWith.add(u.id); else summitWith.delete(u.id); b.setAttribute('aria-pressed', String(on)); };
+    box.appendChild(b);
+  });
+  openOverlayModal('summitModal', returnEl);
+}
+
+function closeSummit() { summitPeakId = null; closeOverlayModal('summitModal'); }
+
+async function confirmSummit() {
+  const me = myUserId(), peakId = summitPeakId;
+  const p = peakById(peakId);
+  if (!p || !me) return;
+  const date = $('summitDate').value || todayLocalISO();
+  const withIds = [...summitWith];
+  $('summitOk').disabled = true;
+  try {
+    await updateRecord(me, peakId, 'core', r => { r.completed = true; r.completedDate = date; r.autoFrom = ''; });
+    if (withIds.length) await updateRecord(me, peakId, 'core', r => { r.companions = [...new Set([...r.companions, ...withIds])]; });
+    for (const id of withIds) await updateRecord(id, peakId, 'core', r => {
+      r.companions = [...new Set([...r.companions, me])];
+      if (!r.completed) { r.completed = true; r.completedDate = date; r.autoFrom = me; }
+    }, { companion: true });
+  } finally { $('summitOk').disabled = false; }
+  closeSummit();
+  renderUserSelect(); updateStatsPanel(); renderCurrentView();
+  const n = KGP_PEAKS.filter(x => getRecord(me, x.id).completed).length;
+  showToast(`Gratulacje! ${p.name} – ${n}/${PEAK_COUNT}.`);
+  openSummitPhotos(peakId, $('atSummitBtn'));
+}
+
+function openSummitPhotos(peakId, btn) {
+  openPeakModal(peakId, btn);
   switchModalTab('photos');
   const cam = $('cameraBtn');
   if (cam) { cam.classList.add('pulse-once'); setTimeout(() => cam.focus(), 120); }

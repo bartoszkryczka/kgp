@@ -137,6 +137,15 @@ try:
     check('telefon: karta szczytu na pełny ekran', abs(m.locator('#peakModal .peak-sheet').bounding_box()['width'] - 390) <= 1)
     close_peak(m); cm.close()
 
+    print('JESTEM NA SZCZYCIE')
+    cg = br.context(viewport={'width': 390, 'height': 844}, is_mobile=True, has_touch=True, geolocation={'latitude': 49.5731, 'longitude': 19.5294}, permissions=['geolocation'])
+    g = br.page(cg); login(g, 'bartek')
+    g.click('#atSummitBtn'); g.wait_for_selector('#summitModal:not(.hidden)')
+    check('GPS przy wierzchołku: ekran potwierdzenia z nazwą szczytu, datą i pieczątką', 'Babia Góra' in g.inner_text('#summitPeakName') and g.input_value('#summitDate') == iso(today) and '/ 28' in g.inner_text('#summitStamp'))
+    g.click('#summitWith button:has-text("Ola")'); g.click('#summitOk'); g.wait_for_selector('#peakModal:not(.hidden)'); g.wait_for_timeout(300)
+    check('„Zalicz szczyt”: zdobycie zapisane także towarzyszowi, otwarta karta ze zdjęciami', rec(g, 'babia-gora')['completed'] and g.evaluate("() => { const o = appState.users.find(u => u.name === 'Ola'); const r = getRecord(o.id, 'babia-gora'); return r.completed && r.autoFrom === appState.activeUserId; }") and g.locator('#cameraBtn').is_visible())
+    close_peak(g); wait_synced(g); cg.close()
+
     print('TRYB OFFLINE (service worker)')
     co = br.context(service_workers='allow'); s = br.page(co); login(s, 'bartek')
     s.wait_for_function("() => navigator.serviceWorker.getRegistration().then(r => !!(r && r.active))", timeout=15000)

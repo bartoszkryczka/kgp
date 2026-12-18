@@ -82,7 +82,7 @@ function deletePhotoLocal(id) {
 
 const overlayStack = [];
 
-const CLOSERS = { peakModal: () => closePeakModal(), backupModal: () => closeBackupModal(), lightboxModal: () => closeLightbox(), exportModal: () => closeExportModal(), importModal: () => closeImport(), dialogModal: () => dialogCancelNow() };
+const CLOSERS = { peakModal: () => closePeakModal(), backupModal: () => closeBackupModal(), lightboxModal: () => closeLightbox(), exportModal: () => closeExportModal(), importModal: () => closeImport(), summitModal: () => closeSummit(), dialogModal: () => dialogCancelNow() };
 
 const FOCUSABLE = 'summary,a[href],button:not([disabled]),input:not([disabled]):not([type="hidden"]),select:not([disabled]),textarea:not([disabled]),[tabindex]:not([tabindex="-1"])';
 
@@ -113,7 +113,7 @@ function closeOverlayModal(id) {
 }
 
 function syncBodyScrollLock() {
-  const open = ['peakModal', 'backupModal', 'lightboxModal', 'dialogModal', 'exportModal', 'importModal'].some(id => !$(id).classList.contains('hidden'));
+  const open = ['peakModal', 'backupModal', 'lightboxModal', 'dialogModal', 'exportModal', 'importModal', 'summitModal'].some(id => !$(id).classList.contains('hidden'));
   document.body.classList.toggle('overflow-hidden', open);
 }
 
