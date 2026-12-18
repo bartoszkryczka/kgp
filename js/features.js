@@ -451,7 +451,7 @@ function drawMapTracks() {
   const tracks = userTracks(appState.activeUserId);
   const on = tracksShown();
   if (btn) {
-    btn.textContent = `🥾 Moje ślady (${tracks.length})`;
+    btn.textContent = `Moje ślady · ${tracks.length}`;
     btn.setAttribute('aria-pressed', String(on));
     btn.classList.toggle('chip-on', on);
   }
@@ -465,7 +465,7 @@ function drawMapTracks() {
     info.style.cssText = 'font-family:inherit;min-width:180px;';
     info.innerHTML = `<div style="font-weight:800;font-size:14px">${escapeHtml(peak.name)}</div>
       <div style="font-size:12px;color:var(--pop-muted)">${escapeHtml(formatDatePL(rec.completedDate) || 'bez daty')}${w.dist ? ' · ' + escapeHtml(w.dist) + ' km' : ''}${w.elev ? ' · +' + escapeHtml(w.elev) + ' m' : ''}</div>`;
-    L.polyline(pts.map(q => [q[0], q[1]]), { color: '#e11d48', weight: 4, opacity: 0.9 }).bindPopup(info).addTo(leafletTracksLayer);
+    L.polyline(pts.map(q => [q[0], q[1]]), { color: '#D9480F', weight: 4, opacity: 0.95 }).bindPopup(info).addTo(leafletTracksLayer);
   });
 }
 

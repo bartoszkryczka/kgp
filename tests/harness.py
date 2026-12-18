@@ -10,10 +10,10 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 PORT = int(os.environ.get('PORT', '8765'))
 BASE = f'http://localhost:{PORT}'
 LEAFLET_STUB = """(function(){const s=window.__leaflet={markers:[],fit:0,lines:[]};function Lr(){}Lr.prototype.addTo=function(){return this};let g=0;
-window.L={map:function(){return{invalidateSize(){},fitBounds(){s.fit++},addLayer(){}}},tileLayer:function(){return new Lr()},
+window.L={map:function(){return{invalidateSize(){},fitBounds(){s.fit++},addLayer(){},on(){},zoomIn(){},zoomOut(){},setView(){}}},tileLayer:function(){return new Lr()},
 layerGroup:function(){const l=new Lr();g++;const me=g;l.clearLayers=function(){if(me===2)s.lines=[];else s.markers.length=0};return l},
 divIcon:function(o){return o},polyline:function(ll,o){return{ll,opts:o,bindPopup(){return this},addTo(){s.lines.push(this);return this}}},
-marker:function(ll,o){return{ll,opts:o,bindPopup(){return this},addTo(){s.markers.push(this);return this}}},latLngBounds:function(a){return a}};})();"""
+marker:function(ll,o){return{ll,opts:o,bindPopup(){return this},on(ev,fn){this.handlers=this.handlers||{};this.handlers[ev]=fn;return this},remove(){},addTo(){s.markers.push(this);return this}}},latLngBounds:function(a){return a}};})();"""
 WX_CALLS = []
 def _wx(url):
     import urllib.parse as up

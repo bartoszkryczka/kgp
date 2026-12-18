@@ -178,20 +178,33 @@
     </dl>
   </section>
   <section id="mapViewSection" class="view hidden" aria-labelledby="viewTitle">
-  <div class="card-box p-3 space-y-3">
-    <div class="flex flex-wrap items-center justify-between gap-2 px-1 text-xs text-slate-400">
-      <div class="flex flex-wrap items-center gap-4">
-        <span class="flex items-center gap-1.5"><svg width="12" height="16" viewBox="0 0 28 38" aria-hidden="true"><path d="M14 1C6.8 1 1 6.8 1 14c0 9.6 13 23 13 23s13-13.4 13-23C27 6.8 21.2 1 14 1z" fill="#94a3b8"/></svg> Do zdobycia</span>
-        <span class="flex items-center gap-1.5"><svg width="12" height="16" viewBox="0 0 28 38" aria-hidden="true"><path d="M14 1C6.8 1 1 6.8 1 14c0 9.6 13 23 13 23s13-13.4 13-23C27 6.8 21.2 1 14 1z" fill="#eab308"/></svg> Zaplanowany</span>
-        <span class="flex items-center gap-1.5"><svg width="12" height="16" viewBox="0 0 28 38" aria-hidden="true"><path d="M14 1C6.8 1 1 6.8 1 14c0 9.6 13 23 13 23s13-13.4 13-23C27 6.8 21.2 1 14 1z" fill="#10b981"/></svg> Zdobyty</span>
-      </div>
-      <div class="flex items-center gap-3">
+  <div class="map-wrap">
+    <div id="polandMap" class="map-box"></div>
+    <div class="map-top">
+      <div class="map-chips" role="group" aria-label="Filtr szczytów na mapie">
+        <button type="button" data-filter="all" onclick="setFilter('all')" aria-pressed="true" class="filter-btn chip chip-on">Wszystkie</button>
+        <button type="button" data-filter="todo" onclick="setFilter('todo')" aria-pressed="false" class="filter-btn chip">Do zdobycia</button>
+        <button type="button" data-filter="completed" onclick="setFilter('completed')" aria-pressed="false" class="filter-btn chip">Zdobyte</button>
         <button type="button" id="mapTracksBtn" onclick="toggleMapTracks()" aria-pressed="true" class="chip">Moje ślady</button>
-        <button type="button" onclick="fitMapToTracks()" class="text-emerald-400 hover:underline font-semibold min-h-[44px] px-2">Pokaż ślady</button>
-        <button type="button" onclick="fitMapToVisiblePeaks()" class="text-emerald-400 hover:underline font-semibold min-h-[44px] px-2">Wyśrodkuj mapę</button>
+        <button type="button" onclick="fitMapToTracks()" class="chip">Pokaż ślady</button>
       </div>
+      <ul class="map-legend" aria-label="Legenda">
+        <li><span class="map-dot st-todo" aria-hidden="true"></span>Do zdobycia</li>
+        <li><span class="map-dot st-planned" aria-hidden="true"></span>Zaplanowany</li>
+        <li><span class="map-dot st-completed" aria-hidden="true"></span>Zdobyty</li>
+      </ul>
     </div>
-    <div id="polandMap" class="map-box rounded-xl overflow-hidden border border-slate-800 z-10"></div>
+    <div class="map-ctrl">
+      <button type="button" onclick="mapLocate(this)" aria-label="Moja lokalizacja" title="Moja lokalizacja"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="6"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/></svg></button>
+      <button type="button" onclick="mapZoom(1)" aria-label="Przybliż" title="Przybliż"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
+      <button type="button" onclick="mapZoom(-1)" aria-label="Oddal" title="Oddal"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/></svg></button>
+      <button type="button" onclick="fitMapToVisiblePeaks()" aria-label="Wyśrodkuj mapę" title="Wyśrodkuj mapę"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
+    </div>
+    <button type="button" id="mapCard" class="map-card hidden" onclick="openMapCard()">
+      <span id="mapCardFrame" class="map-card-frame"></span>
+      <span class="map-card-txt"><span id="mapCardName" class="map-card-name"></span><span id="mapCardMeta" class="map-card-meta"></span></span>
+      <span class="map-card-go"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17L17 7M9 7h8v8"/></svg></span>
+    </button>
   </div>
   </section>
   <section id="plannerModal" class="view view-narrow hidden" aria-labelledby="viewTitle">

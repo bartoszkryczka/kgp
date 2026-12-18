@@ -317,7 +317,7 @@ function updateStatsPanelBase() {
   $('statNextPlanned').textContent = next;
 
   const todo = PEAK_COUNT - completedCount - planned.length;
-  document.querySelectorAll('#statusFilterGroup .filter-btn').forEach(btn => {
+  document.querySelectorAll('.filter-btn').forEach(btn => {
     const f = btn.dataset.filter;
     if (f === 'all') btn.textContent = `Wszystkie ${PEAK_COUNT}`;
     if (f === 'completed') btn.textContent = `Zdobyte ${completedCount}`;
@@ -329,7 +329,7 @@ function updateStatsPanelBase() {
 
 function setFilter(filter) {
   appState.currentFilter = filter;
-  document.querySelectorAll('#statusFilterGroup .filter-btn').forEach(btn => {
+  document.querySelectorAll('.filter-btn').forEach(btn => {
     const on = btn.dataset.filter === filter;
     btn.classList.toggle('chip-on', on);
     btn.setAttribute('aria-pressed', on ? 'true' : 'false');
@@ -474,53 +474,91 @@ function observeTileCovers(root) {
 function initOrUpdateMap() {
   const host = $('polandMap');
   if (typeof L === 'undefined') {
-    host.innerHTML = '<div class="h-full flex items-center justify-center p-6 text-center text-sm text-slate-400">Nie udało się załadować biblioteki mapy (brak internetu lub blokada skryptów). Widok kafelków działa normalnie.</div>';
+    host.innerHTML = '<div class="map-fail">Nie udało się załadować biblioteki mapy (brak internetu lub blokada skryptów). Widok kafelków działa normalnie.</div>';
     return;
   }
   if (!leafletMap) {
-    leafletMap = L.map('polandMap', { center: [50.15, 19.0], zoom: 7 });
+    leafletMap = L.map('polandMap', { center: [50.15, 19.0], zoom: 7, zoomControl: false });
     L.tileLayer('https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png', {
       maxZoom: 17,
-      attribution: 'Map data: &copy; OpenStreetMap contributors, SRTM | Map style: &copy; OpenTopoMap'
+      attribution: '&copy; OpenStreetMap, SRTM · &copy; OpenTopoMap'
     }).addTo(leafletMap);
     leafletMarkersLayer = L.layerGroup().addTo(leafletMap);
+    leafletMap.on('click', () => selectMapPeak(null));
   }
   setTimeout(() => leafletMap.invalidateSize(), 60);
   leafletMarkersLayer.clearLayers();
   const uid = appState.activeUserId;
-  getFilteredAndSortedPeaks().forEach(peak => {
+  const list = getFilteredAndSortedPeaks();
+  if (mapSelectedId && !list.some(p => p.id === mapSelectedId)) mapSelectedId = null;
+  list.forEach(peak => {
     const rec = getRecord(uid, peak.id);
     const st = getPeakStatus(rec);
-    const fill = st === 'completed' ? '#10b981' : st === 'planned' ? '#eab308' : '#94a3b8';
-    const stroke = st === 'completed' ? '#064e3b' : st === 'planned' ? '#713f12' : '#334155';
-    const inner = st === 'completed'
-      ? '<path d="M8.5 14.5l3.7 3.7 7.3-7.6" fill="none" stroke="#ffffff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>'
-      : '<circle cx="14" cy="14" r="5" fill="#ffffff"/>';
-    const badge = st === 'planned' ? `<div class="pin-date-badge">${escapeHtml(rec.plan.date ? formatDatePL(rec.plan.date) : 'PLAN')}</div>` : '';
+    const inner = st === 'completed' ? '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 8.4l2.6 2.6L12 5.4"/></svg>' : '';
+    const badge = st === 'planned' ? `<span class="pin-date-badge">${escapeHtml(rec.plan.date ? formatDatePL(rec.plan.date) : 'PLAN')}</span>` : '';
     const icon = L.divIcon({
       className: '',
-      html: `<div class="kgp-pin">${badge}<svg width="28" height="38" viewBox="0 0 28 38" aria-hidden="true"><path d="M14 1C6.8 1 1 6.8 1 14c0 9.6 13 23 13 23s13-13.4 13-23C27 6.8 21.2 1 14 1z" fill="${fill}" stroke="${stroke}" stroke-width="2"/>${inner}</svg></div>`,
-      iconSize: [28, 38], iconAnchor: [14, 37], popupAnchor: [0, -34]
+      html: `<span class="kgp-pin st-${st}${peak.id === mapSelectedId ? ' is-on' : ''}" data-peak="${peak.id}">${badge}<span class="kgp-dot">${inner}</span></span>`,
+      iconSize: [44, 44], iconAnchor: [22, 22]
     });
-    const statusLabel = st === 'completed'
-      ? `<span style="color:var(--chart-summit);font-weight:700;">✓ Zdobyty ${escapeHtml(formatDatePL(rec.completedDate || ''))}</span>`
-      : (st === 'planned' ? `<span style="color:var(--chart-guide);font-weight:700;">📅 Zaplanowany ${escapeHtml(formatDatePL(rec.plan.date || ''))}</span>` : '<span style="color:var(--pop-muted);">Do zdobycia</span>');
-    const box = document.createElement('div');
-    box.style.cssText = 'min-width:210px;font-family:inherit;';
-    box.innerHTML = `
-      <div style="font-size:12px;color:var(--pop-muted);">${escapeHtml(peak.range)}</div>
-      <div style="font-size:15px;font-weight:800;margin-top:2px;">${escapeHtml(peak.name)} (${peak.height} m)</div>
-      <div style="font-size:12px;margin-top:4px;">${statusLabel}</div>
-      <div style="font-size:12px;color:var(--pop-muted);margin-top:4px;">Trudność: ${escapeHtml(peak.difficulty)}</div>`;
-    const openBtn = document.createElement('button');
-    openBtn.type = 'button';
-    openBtn.textContent = 'Otwórz kartę szczytu →';
-    openBtn.style.cssText = 'margin-top:10px;width:100%;min-height:40px;background:#047857;color:#fff;font-weight:700;font-size:12px;padding:6px 10px;border-radius:8px;border:none;cursor:pointer;';
-    openBtn.onclick = () => openPeakModal(peak.id, null);
-    box.appendChild(openBtn);
-    L.marker([peak.lat, peak.lng], { icon, title: peak.name, alt: peak.name, riseOnHover: true, zIndexOffset: st === 'planned' ? 500 : st === 'completed' ? 250 : 0 }).bindPopup(box).addTo(leafletMarkersLayer);
+    L.marker([peak.lat, peak.lng], { icon, title: `${peak.name} (${peak.height} m)`, alt: peak.name, riseOnHover: true, zIndexOffset: st === 'planned' ? 500 : st === 'completed' ? 250 : 0 })
+      .on('click', () => selectMapPeak(peak.id)).addTo(leafletMarkersLayer);
   });
+  renderMapCard();
   drawMapTracks();
+}
+
+let mapSelectedId = null;
+
+function selectMapPeak(id) {
+  mapSelectedId = id;
+  document.querySelectorAll('#polandMap .kgp-pin').forEach(el => el.classList.toggle('is-on', el.dataset.peak === id));
+  renderMapCard();
+}
+
+function renderMapCard() {
+  const card = $('mapCard');
+  const peak = mapSelectedId ? KGP_PEAKS.find(p => p.id === mapSelectedId) : null;
+  card.classList.toggle('hidden', !peak);
+  if (!peak) return;
+  const uid = appState.activeUserId;
+  const rec = getRecord(uid, peak.id);
+  const st = getPeakStatus(rec);
+  const status = st === 'completed' ? `Zdobyty ${formatDatePL(rec.completedDate || '')}`.trim()
+    : st === 'planned' ? `Zaplanowany ${formatDatePL(rec.plan.date || '')}`.trim() : 'Do zdobycia';
+  const frame = frameInner(uid, peak, ['far', 'main', 'near']);
+  $('mapCardFrame').innerHTML = frame.html;
+  const img = $('mapCardFrame').querySelector('img.frame-wait');
+  if (img && frame.cover) loadThumb(frame.cover.id).then(src => { if (src && img.isConnected) { img.src = src; img.classList.remove('frame-wait'); } });
+  $('mapCardName').textContent = peak.name.replace(/\s*\(.*\)\s*$/, '');
+  $('mapCardMeta').textContent = `${peak.range} · ${peak.height} m · ${status}`;
+  card.setAttribute('aria-label', `${peak.name}, ${peak.range}, ${peak.height} m, ${status}. Otwórz kartę szczytu`);
+}
+
+function openMapCard() {
+  if (mapSelectedId) openPeakModal(mapSelectedId, $('mapCard'));
+}
+
+function mapZoom(d) {
+  if (!leafletMap) return;
+  if (d > 0) leafletMap.zoomIn(); else leafletMap.zoomOut();
+}
+
+let mapMeMarker = null;
+
+async function mapLocate(btn) {
+  if (!leafletMap) return;
+  btn.disabled = true;
+  try {
+    const pos = await getGeoPrecise();
+    if (mapMeMarker) mapMeMarker.remove();
+    mapMeMarker = L.marker([pos.lat, pos.lng], { icon: L.divIcon({ className: '', html: '<span class="map-me"></span>', iconSize: [22, 22], iconAnchor: [11, 11] }), title: 'Twoja lokalizacja', alt: 'Twoja lokalizacja', interactive: false }).addTo(leafletMap);
+    leafletMap.setView([pos.lat, pos.lng], 11);
+  } catch (e) {
+    showToast(e.message);
+  } finally {
+    btn.disabled = false;
+  }
 }
 
 function fitMapToVisiblePeaks() {
