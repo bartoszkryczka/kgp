@@ -51,7 +51,7 @@ function preparePlanner() {
   if (!sel.options.length) {
     const add = (v, t) => { const o = document.createElement('option'); o.value = v; o.textContent = t; sel.appendChild(o); };
     add('none', '— bez punktu startu —');
-    add('geo', '📍 Moja lokalizacja');
+    add('geo', 'Moja lokalizacja');
     PL_CITIES.forEach(c => add(c[0], c[0]));
     const st = plannerSettings();
     sel.value = st.home && [...sel.options].some(o => o.value === st.home) ? st.home : 'Poznań';
@@ -171,20 +171,41 @@ let heroToken = 0;
 function renderModalHero(rec) {
   const peak = peakById(appState.activeModalPeakId);
   if (!peak) return;
+  const uid = appState.activeUserId;
   const st = getPeakStatus(rec);
   const badge = $('modalStatusBadge');
   badge.className = 'status-badge' + (st === 'completed' ? ' st-done' : st === 'planned' ? ' st-plan' : '');
-  badge.textContent = st === 'completed' ? `✓ Zdobyty${rec.completedDate ? ' ' + formatDatePL(rec.completedDate) : ''}`
-    : st === 'planned' ? `📅 Zaplanowany${rec.plan.date ? ' · ' + formatDatePL(rec.plan.date) : ''}` : 'Do zdobycia';
-  const cover = coverPhotoFor(appState.activeUserId, peak.id);
+  badge.textContent = st === 'completed' ? `Zdobyty${rec.completedDate ? ' ' + formatDatePL(rec.completedDate) : ''}`
+    : st === 'planned' ? `Zaplanowany${rec.plan.date ? ' · ' + formatDatePL(rec.plan.date) : ''}` : 'Do zdobycia';
+  $('modalStatusBig').textContent = st === 'completed' ? 'Zdobyty' : st === 'planned' ? 'Zaplanowany' : 'Do zdobycia';
+  const stamp = $('modalStamp');
+  stamp.classList.toggle('hidden', st !== 'completed');
+  if (st === 'completed') {
+    const k = rec.completedDate || '';
+    const nth = KGP_PEAKS.filter(p => { const r = getRecord(uid, p.id), kd = r.completedDate || ''; return r.completed && (kd < k || (kd === k && p.id <= peak.id)); }).length;
+    stamp.innerHTML = `<span>Zdobyty</span><strong>${nth < 10 ? '0' : ''}${nth} / ${PEAK_COUNT}</strong>`;
+  }
+  const others = appState.users.filter(u => u.id !== uid && getRecord(u.id, peak.id).completed).map(u => u.name);
+  $('modalTeamTitle').textContent = `Ekipa: ${peak.name.replace(/\s*\(.*\)$/, '')}`;
+  $('modalTeamInfo').textContent = others.length ? `Byli tu: ${others.join(', ')}.` : (rec.completed ? 'Nikt inny z ekipy jeszcze tu nie był.' : 'Nikt z ekipy jeszcze tu nie był. Możesz być pierwszy.');
+  const hero = $('modalHero');
+  if (hero.dataset.scene !== peak.id) {
+    hero.dataset.scene = peak.id;
+    const s = peakScene(peak), ax = s.ax, ay = s.ay + 6;
+    const route = `M${ax + 64} 116 Q${ax + 38} 104 ${ax + 30} 84 T${ax + 11} ${ay + 26} T${ax} ${ay}`;
+    $('modalHeroFar').innerHTML = sceneSvg(peak, ['far']);
+    $('modalHeroNear').innerHTML = sceneSvg(peak, ['main', 'near', 'front'], `<path d="${route}" fill="none" stroke="#F1EBDD" stroke-width="2.5" stroke-dasharray="2 7" stroke-linecap="round" vector-effect="non-scaling-stroke"/>`)
+      + `<span class="summit-dot" style="left:${(ax / 2).toFixed(1)}%;top:${(ay / 1.2).toFixed(1)}%"></span>`;
+  }
+  const cover = framePhotoFor(uid, peak.id);
   const img = $('modalHeroImg');
   const my = ++heroToken;
-  if (!cover) { img.style.backgroundImage = ''; img.classList.add('no-photo'); img.dataset.pid = ''; return; }
+  if (!cover) { img.style.backgroundImage = ''; img.dataset.pid = ''; hero.classList.remove('has-photo'); return; }
   if (img.dataset.pid === cover.id) return;
   img.dataset.pid = cover.id;
   loadPhotoData(cover.id).then(du => {
     if (my !== heroToken) return;
-    if (du) { img.style.backgroundImage = `url("${du}")`; img.classList.remove('no-photo'); }
+    if (du) { img.style.backgroundImage = `url("${du}")`; hero.classList.add('has-photo'); }
   });
 }
 
@@ -212,11 +233,11 @@ function renderModalActions(rec) {
       const [ico, txt] = WX_CODES[w.code] || ['🌡️', 'Prognoza'];
       wx.querySelector('.wx-big').textContent = ico;
       const warn = weatherWarnings(w)[0];
-      wx.querySelector('.act-wx').innerHTML = `${escapeHtml(txt)} · ${fmtNum(w.tmin)}…${fmtNum(w.tmax)}°C · porywy ${fmtNum(w.gust)} km/h${warn ? `<br><span class="text-amber-400 font-semibold">⚠️ ${escapeHtml(warn)}</span>` : ''}`;
+      wx.querySelector('.act-wx').innerHTML = `${escapeHtml(txt)} · ${fmtNum(w.tmin)}…${fmtNum(w.tmax)}°C · porywy ${fmtNum(w.gust)} km/h${warn ? `<br><span class="wx-alert">Uwaga: ${escapeHtml(warn)}</span>` : ''}`;
     });
   }
   if (!edit) {
-    if (st === 'completed') { row.appendChild(btn('📤 Udostępnij', 'btn-secondary', () => sharePeakImage())); box.appendChild(row); }
+    if (st === 'completed') { row.appendChild(btn('Udostępnij', 'btn-secondary', () => sharePeakImage())); box.appendChild(row); }
     return;
   }
   const markDone = async () => {
@@ -225,16 +246,16 @@ function renderModalActions(rec) {
     switchModalTab('entry');
   };
   if (st === 'todo') {
-    row.appendChild(btn('📅 Zaplanuj wyprawę', 'btn-primary', () => { switchModalTab('route'); setTimeout(() => $('planDateInput').focus(), 50); }));
-    row.appendChild(btn('✓ Oznacz jako zdobyty', 'btn-secondary', markDone));
+    row.appendChild(btn('Zaplanuj wyprawę', 'btn-primary', () => { switchModalTab('route'); setTimeout(() => $('planDateInput').focus(), 50); }));
+    row.appendChild(btn('Oznacz jako zdobyty', 'btn-secondary', markDone));
   } else if (st === 'planned') {
-    row.appendChild(btn('✓ Zdobyty!', 'btn-primary', markDone));
+    row.appendChild(btn('Zdobyty!', 'btn-primary', markDone));
     const items = packItems(peak, rec.plan, null).length;
     const packed = Array.isArray(rec.plan.packed) ? Math.min(rec.plan.packed.length, items) : 0;
-    row.appendChild(btn(`🎒 Lista do zabrania · ${packed}/${items}`, 'btn-secondary', () => { switchModalTab('route'); setTimeout(() => $('packList').scrollIntoView({ block: 'start', behavior: 'smooth' }), 60); }));
+    row.appendChild(btn(`Lista do zabrania · ${packed}/${items}`, 'btn-secondary', () => { switchModalTab('route'); setTimeout(() => $('packList').scrollIntoView({ block: 'start', behavior: 'smooth' }), 60); }));
   } else {
-    row.appendChild(btn('📷 Dodaj zdjęcie', 'btn-primary', () => $('heroPhotoInput').click()));
-    row.appendChild(btn('📤 Udostępnij', 'btn-secondary', () => sharePeakImage()));
+    row.appendChild(btn('Dodaj zdjęcie', 'btn-primary', () => $('heroPhotoInput').click()));
+    row.appendChild(btn('Udostępnij', 'btn-secondary', () => sharePeakImage()));
   }
   box.appendChild(row);
 }
@@ -246,12 +267,12 @@ function renderPeakMenu(rec) {
   m.innerHTML = '';
   const add = (label, fn) => { const b = document.createElement('button'); b.type = 'button'; b.setAttribute('role', 'menuitem'); b.className = 'menu-item'; b.textContent = label; b.onclick = () => { closePeakMenu(); fn(); }; m.appendChild(b); };
   const hasTrack = rec.workout && Array.isArray(rec.workout.trackPoints) && rec.workout.trackPoints.length >= 2;
-  if (rec.completed) add('📤 Udostępnij', () => sharePeakImage());
-  if (rec.plan.date) add('📅 Dodaj do kalendarza', () => exportPlanIcs());
-  if (hasTrack) add('🗺️ Pokaż mój ślad na mapie', () => showTrackOnMap());
-  if (hasTrack) add('⬇️ Pobierz ślad GPX', () => exportSavedTrackAsGpx());
-  add('🧭 Mapa turystyczna ↗', () => window.open($('openMapyComBtn').href, '_blank', 'noopener,noreferrer'));
-  add('🔗 Opis w Atlasie KGP ↗', () => window.open(kgpUrl(peak), '_blank', 'noopener,noreferrer'));
+  if (rec.completed) add('Udostępnij', () => sharePeakImage());
+  if (rec.plan.date) add('Dodaj do kalendarza', () => exportPlanIcs());
+  if (hasTrack) add('Pokaż mój ślad na mapie', () => showTrackOnMap());
+  if (hasTrack) add('Pobierz ślad GPX', () => exportSavedTrackAsGpx());
+  add('Mapa turystyczna', () => window.open($('openMapyComBtn').href, '_blank', 'noopener,noreferrer'));
+  add('Opis w Atlasie KGP', () => window.open(kgpUrl(peak), '_blank', 'noopener,noreferrer'));
 }
 
 function togglePeakMenu() {
