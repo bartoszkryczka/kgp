@@ -1,0 +1,17 @@
+{
+  "name": "kgp",
+  "private": true,
+  "description": "Korona Gór Polskich – dziennik zdobywców",
+  "scripts": {
+    "setup": "npm install && uv sync && uv run --env-file uv.env playwright install chromium",
+    "start": "uv run python -m http.server 8000 --bind 127.0.0.1",
+    "test:static": "node tests/static-check.js",
+    "test:backend": "node tests/backend.test.js",
+    "test:app": "uv run --locked --env-file uv.env python tests/test_app.py",
+    "test": "npm run test:static && npm run test:backend && npm run test:app"
+  },
+  "devDependencies": {
+    "acorn": "^8.19.2",
+    "acorn-walk": "^8.3.5"
+  }
+}

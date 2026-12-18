@@ -1,0 +1,12 @@
+[project]
+name = "kgp"
+version = "0.0.0"
+description = "Korona Gór Polskich – narzędzia testowe (Playwright)"
+requires-python = ">=3.12"
+dependencies = []
+
+[dependency-groups]
+dev = ["playwright", "pillow"]
+
+[tool.uv]
+package = false

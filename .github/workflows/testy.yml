@@ -14,17 +14,15 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 20
-      - uses: actions/setup-python@v5
-        with:
-          python-version: '3.12'
+      - uses: astral-sh/setup-uv@v6
       - name: Instalacja narzędzi testowych
         run: |
-          npm install --no-save --no-package-lock acorn acorn-walk
-          pip install playwright pillow
-          python -m playwright install --with-deps chromium
+          npm ci
+          uv sync --locked
+          uv run --env-file uv.env playwright install --with-deps chromium
       - name: Kontrola statyczna
         run: node tests/static-check.js
       - name: Testy serwera (Code.gs)
         run: node tests/backend.test.js
       - name: Testy aplikacji w przeglądarce
-        run: python tests/test_app.py
+        run: npm run test:app

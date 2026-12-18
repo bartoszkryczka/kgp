@@ -38,12 +38,21 @@ Po 1–3 minutach odśwież aplikację (czasem dwa razy).
 ## Testy
 
 Uruchamiają się same po każdej zmianie (zakładka **Actions**, plik `.github/workflows/testy.yml`).
-Lokalnie:
+Lokalnie – nic nie instaluje się globalnie: paczki Node trafiają do `node_modules/`, a Python, Playwright
+i Chromium do `.venv/` (wymagane tylko [uv](https://docs.astral.sh/uv/) i Node/npm):
 
 ```
-npm install --no-save acorn acorn-walk
-pip install playwright pillow && python -m playwright install chromium
-node tests/static-check.js     # składnia, nazwy, elementy HTML, pozostałości deweloperskie
-node tests/backend.test.js     # serwer na atrapie usług Google
-python tests/test_app.py       # aplikacja w przeglądarce
+npm run setup          # npm install + uv sync + Chromium do .venv
+npm test               # wszystkie testy
+npm run test:static    # składnia, nazwy, elementy HTML, pozostałości deweloperskie
+npm run test:backend   # serwer na atrapie usług Google
+npm run test:app       # aplikacja w przeglądarce
 ```
+
+## Uruchomienie lokalne
+
+```
+npm start              # http://127.0.0.1:8000
+```
+
+Uwaga: lokalnie uruchomiona strona łączy się z **prawdziwym** serwerem ekipy (adres w `js/core.js`).
