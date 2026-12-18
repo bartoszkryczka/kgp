@@ -197,7 +197,7 @@ function toggleUserMenu() {
   m.classList.toggle('hidden', !open);
   $('userMenuBtn').setAttribute('aria-expanded', String(open));
   if (open) {
-    $('themeToggleBtn').textContent = document.documentElement.classList.contains('light') ? '🌙 Motyw ciemny' : '☀️ Motyw jasny';
+    $('themeToggleBtn').textContent = document.documentElement.classList.contains('light') ? 'Motyw ciemny' : 'Motyw jasny';
     setTimeout(() => m.querySelector('[role="menuitem"]').focus(), 20);
   }
 }

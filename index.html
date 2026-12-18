@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <meta name="theme-color" content="#0b1120" />
+  <meta name="theme-color" content="#12150F" />
   <title>Korona Gór Polskich – Dziennik</title>
   <link rel="manifest" href="manifest.webmanifest" />
   <link rel="apple-touch-icon" href="apple-touch-icon.png" />
@@ -11,20 +11,20 @@
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
   <link rel="stylesheet" href="css/app.css" />
 </head>
-<body class="bg-slate-925 text-slate-100 min-h-screen antialiased selection:bg-emerald-500 selection:text-slate-950">
+<body class="min-h-screen antialiased">
 <a href="#main" class="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-[100] focus:bg-emerald-500 focus:text-slate-950 focus:px-3 focus:py-2 focus:rounded-lg">Przejdź do treści</a>
 <div id="storageBanner" role="alert" class="hidden bg-amber-500/15 border-b border-amber-500/40 text-amber-300 text-xs px-4 py-2 text-center"></div>
 <section id="authScreen" class="hidden min-h-screen flex items-start sm:items-center justify-center px-4 py-10" aria-labelledby="authTitle">
   <div class="w-full max-w-md">
     <div class="text-center mb-6">
-      <div class="mx-auto w-14 h-14 rounded-2xl bg-gradient-to-br from-emerald-500 to-teal-700 flex items-center justify-center shadow-lg font-black text-slate-950 text-xl select-none" aria-hidden="true">28</div>
-      <h1 id="authTitle" class="mt-3 text-2xl font-extrabold text-slate-50">Korona Gór Polskich</h1>
+      <div class="auth-logo select-none" aria-hidden="true">28</div>
+      <h1 id="authTitle">Korona Gór Polskich</h1>
       <p class="text-sm text-slate-400">Dziennik zdobywców</p>
     </div>
     <div class="panel-dlg p-5 space-y-4">
-      <div class="flex bg-slate-800 rounded-xl p-1" role="tablist" aria-label="Logowanie lub nowe konto">
-        <button type="button" role="tab" id="authTabLogin" aria-selected="true" aria-controls="loginForm" onclick="setAuthTab('login')" class="flex-1 min-h-[44px] rounded-lg text-sm font-bold auth-tab">Logowanie</button>
-        <button type="button" role="tab" id="authTabRegister" aria-selected="false" aria-controls="registerForm" tabindex="-1" onclick="setAuthTab('register')" class="flex-1 min-h-[44px] rounded-lg text-sm font-bold auth-tab">Nowe konto</button>
+      <div class="auth-tabs" role="tablist" aria-label="Logowanie lub nowe konto">
+        <button type="button" role="tab" id="authTabLogin" aria-selected="true" aria-controls="loginForm" onclick="setAuthTab('login')" class="flex-1 min-h-[44px] text-sm auth-tab">Logowanie</button>
+        <button type="button" role="tab" id="authTabRegister" aria-selected="false" aria-controls="registerForm" tabindex="-1" onclick="setAuthTab('register')" class="flex-1 min-h-[44px] text-sm auth-tab">Nowe konto</button>
       </div>
       <p id="authMsg" class="hidden text-sm rounded-xl px-3 py-2" role="alert"></p>
       <form id="loginForm" class="space-y-3" onsubmit="submitLogin(event)">
@@ -71,49 +71,49 @@
 </section>
 <div id="appShell" class="hidden app-shell">
 <nav id="appNav" class="app-nav" aria-label="Główne sekcje">
-  <div class="nav-brand"><span class="brand-logo" aria-hidden="true">28</span><span>Korona Gór Polskich</span></div>
-  <button type="button" class="nav-item" data-view="szczyty" aria-current="page"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M3 20l6-11 4 6 3-4 5 9z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg><span>Szczyty</span></button>
-  <button type="button" class="nav-item" data-view="mapa"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M12 21s-6-5.6-6-11a6 6 0 0 1 12 0c0 5.4-6 11-6 11z" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="10" r="2.2" fill="currentColor"/></svg><span>Mapa</span></button>
-  <button type="button" class="nav-item" data-view="plan"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><rect x="4" y="5" width="16" height="15" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><path d="M4 10h16M9 3v4M15 3v4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg><span>Plan</span></button>
-  <button type="button" class="nav-item" data-view="historia"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><circle cx="12" cy="12" r="8" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 8v4l3 2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg><span>Historia</span></button>
-  <button type="button" class="nav-item" data-view="ekipa"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><circle cx="9" cy="9" r="3.2" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="17" cy="10" r="2.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M3 19c.8-3 3.2-4.5 6-4.5s5.2 1.5 6 4.5M15 15.5c2.6-.6 4.9.6 5.6 3.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg><span>Ekipa</span></button>
+  <div class="nav-brand"><span class="brand-logo" aria-hidden="true">28</span><span>Korona Gór<br>Polskich</span></div>
+  <button type="button" class="nav-item" data-view="szczyty" aria-current="page"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 19l6-11 4 7 2-3 6 7z"/></svg><span>Szczyty</span></button>
+  <button type="button" class="nav-item" data-view="mapa"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4L3 6v14l6-2 6 2 6-2V4l-6 2-6-2zM9 4v14M15 6v14"/></svg><span>Mapa</span></button>
+  <button type="button" class="nav-item" data-view="plan"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16v13H4zM4 11h16M8 4v4M16 4v4"/></svg><span>Plan</span></button>
+  <button type="button" class="nav-item" data-view="historia"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M12 8v4l3 2"/></svg><span>Historia</span></button>
+  <button type="button" class="nav-item" data-view="ekipa"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="9" r="3"/><path d="M3 19c0-3 3-5 6-5s6 2 6 5M16 6a3 3 0 010 6M18 14c2 .6 3 2.4 3 5"/></svg><span>Ekipa</span></button>
   <div class="nav-extra">
-    <button type="button" class="btn btn-primary w-full" onclick="atSummit()">📍 Jestem na szczycie</button>
-    <button type="button" class="btn btn-secondary w-full" onclick="openImport()">⌚ Importuj treningi</button>
+    <button type="button" class="btn btn-primary w-full" onclick="atSummit()"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 21V4M6 5h11l-2 3.5 2 3.5H6"/></svg>Jestem na szczycie</button>
+    <button type="button" class="btn btn-secondary w-full" onclick="openImport()">Importuj treningi</button>
   </div>
 </nav>
 <div class="app-main">
 <header class="app-top">
   <div class="app-top-in">
-    <div class="flex items-center gap-2 min-w-0">
-      <span class="brand-logo top-logo" aria-hidden="true">28</span>
+    <div class="top-head">
+      <p class="eyebrow">Korona Gór Polskich</p>
       <h1 id="viewTitle" class="view-title">Szczyty</h1>
     </div>
-    <div class="flex items-center gap-2">
+    <div class="top-tools">
       <label for="activeUserSelect" class="sr-only">Dziennik</label>
       <select id="activeUserSelect" class="diary-select" title="Czyj dziennik oglądasz"></select>
       <button type="button" onclick="quickSyncNow()" id="quickSyncBtn" class="top-btn relative" aria-label="Odśwież dane" title="Odśwież dane">
-        <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7"/></svg>
         <span id="syncDot" class="absolute top-1.5 right-1.5 w-2.5 h-2.5 rounded-full bg-slate-500" aria-hidden="true"></span>
       </button>
       <div class="relative">
         <button type="button" id="userMenuBtn" onclick="toggleUserMenu()" aria-label="Menu konta" aria-haspopup="menu" aria-expanded="false" aria-controls="userMenu" class="top-btn account-btn">
-          <span id="userMenuAvatar" class="w-7 h-7 rounded-full flex items-center justify-center text-xs font-bold" aria-hidden="true"></span>
+          <span id="userMenuAvatar" class="rounded-full flex items-center justify-center" aria-hidden="true"></span>
           <span id="userMenuName" class="account-name">Konto</span>
         </button>
         <div id="userMenu" role="menu" aria-labelledby="userMenuBtn" class="hidden absolute right-0 mt-2 w-64 z-40 panel-dlg p-1.5">
           <p id="userMenuInfo" class="px-3 py-2 text-xs text-slate-400 border-b border-slate-800 mb-1"></p>
-          <button type="button" role="menuitem" onclick="closeUserMenu(); openImport()" class="menu-item">⌚ Importuj treningi</button>
-          <button type="button" role="menuitem" onclick="closeUserMenu(); openExportModal()" class="menu-item">🏅 Zgłoszenie do KGP</button>
-          <button type="button" role="menuitem" onclick="closeUserMenu(); openBackupModal()" class="menu-item">📦 Kopia zapasowa</button>
-          <button type="button" role="menuitem" onclick="closeUserMenu(); changeMyPassword()" class="menu-item">🔑 Zmień hasło</button>
-          <button type="button" role="menuitem" id="themeToggleBtn" onclick="toggleTheme()" class="menu-item">🌙 Motyw jasny</button>
-          <button type="button" role="menuitem" onclick="closeUserMenu(); logout()" class="menu-item text-rose-400">🚪 Wyloguj</button>
+          <button type="button" role="menuitem" onclick="closeUserMenu(); openImport()" class="menu-item">Importuj treningi</button>
+          <button type="button" role="menuitem" onclick="closeUserMenu(); openExportModal()" class="menu-item">Zgłoszenie do KGP</button>
+          <button type="button" role="menuitem" onclick="closeUserMenu(); openBackupModal()" class="menu-item">Kopia zapasowa</button>
+          <button type="button" role="menuitem" onclick="closeUserMenu(); changeMyPassword()" class="menu-item">Zmień hasło</button>
+          <button type="button" role="menuitem" id="themeToggleBtn" onclick="toggleTheme()" class="menu-item">Motyw jasny</button>
+          <button type="button" role="menuitem" onclick="closeUserMenu(); logout()" class="menu-item menu-danger">Wyloguj</button>
         </div>
       </div>
     </div>
   </div>
-  <div id="roBanner" class="hidden bg-sky-500/10 border-t border-sky-500/30 text-sky-300 text-xs px-4 py-2 text-center" role="status"></div>
+  <div id="roBanner" class="hidden text-xs px-4 py-2 text-center" role="status"></div>
 </header>
 <main id="main" class="app-content" tabindex="-1">
   <section id="gridViewSection" class="view" aria-labelledby="viewTitle">
@@ -299,7 +299,7 @@
   </section>
 </main>
 </div>
-<button type="button" id="atSummitBtn" onclick="atSummit()" class="fab" aria-label="Jestem na szczycie – oznacz zdobycie i zrób zdjęcie">📍 <span>Jestem na szczycie</span></button>
+<button type="button" id="atSummitBtn" onclick="atSummit()" class="fab" aria-label="Jestem na szczycie – oznacz zdobycie i zrób zdjęcie"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 21V4M6 5h11l-2 3.5 2 3.5H6"/></svg><span>Jestem na szczycie</span></button>
 <div id="backupModal" onclick="handleBackdropClick(event, closeBackupModal)" class="overlay hidden">
   <div class="panel-dlg max-w-xl my-8" role="dialog" aria-modal="true" aria-labelledby="backupModalTitle">
     <div class="dlg-head">

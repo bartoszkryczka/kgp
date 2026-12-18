@@ -2,7 +2,7 @@
 function applyTheme(t) {
   document.documentElement.classList.toggle('light', t === 'light');
   const b = $('themeToggleBtn');
-  if (b) b.textContent = t === 'light' ? '🌙 Motyw ciemny' : '☀️ Motyw jasny';
+  if (b) b.textContent = t === 'light' ? 'Motyw ciemny' : 'Motyw jasny';
   try { localStorage.setItem('kgp_theme', t); } catch (_) {  }
 }
 

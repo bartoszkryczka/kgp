@@ -27,7 +27,7 @@ try:
     check('po rejestracji: 28 kafelków, administrator, pasek boczny 5 sekcji', pg.locator('#peaksGrid [role=button]').count() == 28 and pg.evaluate('() => isAdmin()') and pg.locator('#appNav .nav-item').count() == 5)
     for v, t in zip(['szczyty', 'mapa', 'plan', 'historia', 'ekipa'], ['Szczyty', 'Mapa', 'Plan', 'Historia', 'Ekipa']):
         nav(pg, v)
-        check(f'sekcja „{t}”: tytuł i aria-current', pg.inner_text('#viewTitle') == t and pg.get_attribute(f'#appNav [data-view={v}]', 'aria-current') == 'page')
+        check(f'sekcja „{t}”: tytuł i aria-current', pg.inner_text('#viewTitle').lower() == t.lower() and pg.get_attribute(f'#appNav [data-view={v}]', 'aria-current') == 'page')
     nav(pg, 'szczyty')
 
     print('KARTA SZCZYTU')
