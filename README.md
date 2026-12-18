@@ -17,8 +17,10 @@ Dane ekipy są zapisywane na Dysku Google przez skrypt Google Apps Script.
 | `js/peak.js` | karta szczytu, plan, trening GPX, zdjęcia, kopia zapasowa |
 | `js/features.js` | pogoda, zgłoszenie KGP, planer, ślady, historia, odznaki, cele, lista do zabrania, kalendarz, udostępnianie, „Jestem na szczycie” |
 | `js/ui.js` | nawigacja, ekran startowy, akcje karty szczytu, import treningów |
+| `js/scene.js` | rysowane profile gór (SVG), grupy pasm, przełącznik „Zdjęcia” |
 | `js/auth.js` | logowanie, konto |
 | `js/main.js` | uruchomienie |
+| `fonts/` | czcionki Anton i Outfit (licencja OFL), dołączone lokalnie – działają bez internetu |
 | `sw.js`, `manifest.webmanifest`, ikony | instalacja na telefonie i praca bez internetu |
 | `backend/Code.gs` | serwer (Google Apps Script) – **nie** jest publikowany jako strona, wklejasz go w edytorze Apps Script |
 | `tests/` | testy |
@@ -38,12 +40,28 @@ Po 1–3 minutach odśwież aplikację (czasem dwa razy).
 ## Testy
 
 Uruchamiają się same po każdej zmianie (zakładka **Actions**, plik `.github/workflows/testy.yml`).
-Lokalnie:
+Lokalnie – nic nie instaluje się globalnie: paczki Node trafiają do `node_modules/`, a Python, Playwright
+i Chromium do `.venv/` (wymagane tylko [uv](https://docs.astral.sh/uv/) i Node/npm):
 
 ```
-npm install --no-save acorn acorn-walk
-pip install playwright pillow && python -m playwright install chromium
-node tests/static-check.js     # składnia, nazwy, elementy HTML, pozostałości deweloperskie
-node tests/backend.test.js     # serwer na atrapie usług Google
-python tests/test_app.py       # aplikacja w przeglądarce
+make test              # najprościej: przygotowuje środowisko (tylko gdy trzeba) i puszcza wszystkie testy równolegle
 ```
+
+To samo krok po kroku przez npm:
+
+```
+npm run setup          # npm install + uv sync + Chromium do .venv
+npm test               # wszystkie testy
+npm run test:static    # składnia, nazwy, elementy HTML, pozostałości deweloperskie
+npm run test:backend   # serwer na atrapie usług Google
+npm run test:app       # aplikacja w przeglądarce
+```
+
+## Uruchomienie lokalne
+
+```
+make start             # wypisuje adres do kliknięcia: http://127.0.0.1:8000/ (inny port: make start PORT=8080)
+npm start              # to samo bez Makefile
+```
+
+Uwaga: lokalnie uruchomiona strona łączy się z **prawdziwym** serwerem ekipy (adres w `js/core.js`).
