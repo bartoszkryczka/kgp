@@ -49,7 +49,7 @@
           </div>
           <div id="newDiaryBox" class="grid grid-cols-[1fr_auto] gap-2 items-end">
             <div><label for="regNameInput" class="lbl">Imię lub pseudonim</label><input id="regNameInput" class="field" maxlength="40" /></div>
-            <div><label for="regColorInput" class="sr-only">Kolor</label><input id="regColorInput" type="color" value="#10b981" class="w-11 h-11 bg-slate-950 border border-slate-800 rounded-xl p-1" title="Kolor w ekipie" /></div>
+            <div><label for="regColorInput" class="sr-only">Kolor</label><input id="regColorInput" type="color" value="#C9D66B" class="color-input" title="Kolor w ekipie" /></div>
           </div>
           <div><label for="regLoginInput" class="lbl">Login</label><input id="regLoginInput" class="field" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="30" />
             <p class="text-xs text-slate-400 mt-1">3–30 znaków: małe litery bez polskich znaków, cyfry, kropka, myślnik.</p></div>
@@ -194,18 +194,20 @@
     <div id="polandMap" class="map-box rounded-xl overflow-hidden border border-slate-800 z-10"></div>
   </div>
   </section>
-  <section id="plannerModal" class="view hidden" aria-labelledby="viewTitle">
-    <div class="card-box space-y-3">
-      <div class="flex flex-wrap items-center justify-between gap-2">
-        <h2 class="sec-title">Zaplanowane wyprawy</h2>
-        <button type="button" onclick="exportAllPlannedIcs()" class="btn btn-secondary">Wszystkie do kalendarza</button>
+  <section id="plannerModal" class="view view-narrow hidden" aria-labelledby="viewTitle">
+    <div id="planList" class="plan-list"></div>
+    <div id="planPair" class="hidden">
+      <p class="eyebrow">Dwa szczyty w jeden dzień</p>
+      <div class="card-box pair-card">
+        <div class="min-w-0"><p class="pair-name">Kowadło + Rudawiec</p><p class="pair-sub">Góry Złote i Bialskie leżą tuż obok siebie</p></div>
+        <button type="button" id="planPairBtn" onclick="planPair()" class="btn btn-lime">Zaplanuj</button>
       </div>
-      <div id="planList" class="space-y-2"></div>
     </div>
+    <div class="flex justify-end"><button type="button" onclick="exportAllPlannedIcs()" class="btn btn-secondary">Wszystkie do kalendarza</button></div>
     <div class="card-box space-y-3">
       <div>
         <h2 id="plannerTitle" class="sec-title">Planer wyjazdu</h2>
-        <p id="plannerFor" class="text-xs text-slate-400"></p>
+        <p id="plannerFor" class="peak-note-sm"></p>
       </div>
       <form id="plannerForm" class="space-y-4" onsubmit="runPlanner(event)">
       <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
@@ -217,74 +219,78 @@
         <div><label for="plHours" class="lbl">Godzin marszu dziennie (maks.)</label><input type="number" id="plHours" min="2" max="14" value="8" class="field" /></div>
         <div><label for="plMaxKm" class="lbl">Maks. dojazd między szczytami (km)</label><input type="number" id="plMaxKm" min="10" max="600" step="10" value="150" class="field" /></div>
       </div>
-      <label class="flex items-center gap-2 text-sm text-slate-200 min-h-[44px] cursor-pointer">
-        <input type="checkbox" id="plIncludePlanned" checked class="w-5 h-5 accent-emerald-500" /> Uwzględnij szczyty, które już mają plan
+      <label class="check-row">
+        <input type="checkbox" id="plIncludePlanned" checked class="w-5 h-5" /> Uwzględnij szczyty, które już mają plan
       </label>
-      <p id="plMsg" class="hidden text-sm rounded-xl px-3 py-2 bg-rose-500/15 text-rose-300" role="alert"></p>
+      <p id="plMsg" class="hidden peak-warn" role="alert"></p>
       <div class="flex justify-end"><button type="submit" class="btn btn-primary">Znajdź propozycje</button></div>
       <div id="plResults" class="space-y-4" aria-live="polite"></div>
-      <p class="text-xs text-slate-400">Odległości i czasy dojazdu są szacunkowe (linia prosta × 1,3; ok. 65 km/h). Czas marszu – najkrótsza trasa z Atlasu KGP.</p>
+      <p class="peak-note-sm">Odległości i czasy dojazdu są szacunkowe (linia prosta × 1,3; ok. 65 km/h). Czas marszu – najkrótsza trasa z Atlasu KGP.</p>
     </form>
     </div>
   </section>
-  <section id="achModal" class="view hidden" aria-labelledby="viewTitle">
-    <div class="card-box">
-      <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
-        <p id="achFor" class="text-xs text-slate-400"></p>
-        <button type="button" onclick="openExportModal()" class="btn btn-secondary">Zgłoszenie do KGP</button>
-      </div>
+  <section id="achModal" class="view view-narrow hidden" aria-labelledby="viewTitle">
+    <div class="flex flex-wrap items-center justify-between gap-2">
       <div class="seg" role="tablist" aria-label="Historia i odznaki">
         <button type="button" role="tab" id="achTab_history" aria-controls="achPanel_history" aria-selected="true" onclick="switchAchTab('history')" class="seg-btn">Historia wypraw</button>
         <button type="button" role="tab" id="achTab_badges" aria-controls="achPanel_badges" aria-selected="false" tabindex="-1" onclick="switchAchTab('badges')" class="seg-btn">Odznaki</button>
       </div>
-      <div class="pt-4">
-        <div id="achPanel_history" role="tabpanel" aria-labelledby="achTab_history"></div>
-        <div id="achPanel_badges" role="tabpanel" aria-labelledby="achTab_badges" class="hidden"></div>
-      </div>
+      <p id="achFor" class="peak-note-sm"></p>
     </div>
+    <div id="achPanel_history" role="tabpanel" aria-labelledby="achTab_history"></div>
+    <div id="achPanel_badges" role="tabpanel" aria-labelledby="achTab_badges" class="hidden"></div>
+    <div class="card-dashed import-card">
+      <div class="min-w-0"><p class="import-q">Masz wyjścia zapisane w zegarku?</p><p class="pair-sub">Dodaj wcześniejsze zdobycia z treningów.</p></div>
+      <button type="button" onclick="openImport()" class="btn btn-lime">Importuj treningi</button>
+    </div>
+    <div class="flex justify-end"><button type="button" onclick="openExportModal()" class="btn btn-secondary">Zgłoszenie do KGP</button></div>
   </section>
-  <section id="teamModal" class="view hidden" aria-labelledby="viewTitle">
-    <div class="card-box space-y-5">
-    <p class="text-xs text-slate-400">Każdy edytuje swój dziennik. Dodany tutaj dziennik bez konta (np. dziecka) mogą prowadzić wszyscy, a jego właściciel może go później przejąć przy zakładaniu konta.</p>
+  <section id="teamModal" class="view view-narrow hidden" aria-labelledby="viewTitle">
+    <div id="teamPlace" class="place-card hidden"></div>
+    <section aria-labelledby="rankTitle" class="team-sec">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <h2 id="rankTitle" class="eyebrow">Ranking ekipy</h2>
+        <label for="rankMetric" class="sr-only">Ranking według</label>
+        <select id="rankMetric" class="field field-sm" onchange="renderRanking()">
+          <option value="peaks">Szczyty</option><option value="km">Kilometry</option><option value="asc">Przewyższenie</option><option value="high">Najwyższy szczyt</option>
+        </select>
+      </div>
+      <ol id="rankList" class="rank-list"></ol>
+      <p class="peak-note-sm">Kilometry i przewyższenie liczone z zapisanych treningów.</p>
+    </section>
+    <section aria-labelledby="recentTitle" class="team-sec">
+      <h2 id="recentTitle" class="eyebrow">Ostatnio w ekipie</h2>
+      <ul id="teamRecent" class="recent-list"></ul>
+    </section>
+    <section aria-labelledby="membersTitle" class="team-sec">
+      <h2 id="membersTitle" class="eyebrow">Dzienniki</h2>
+      <div id="teamMembersContainer" class="member-list"></div>
+      <p class="peak-note-sm">Każdy edytuje swój dziennik. Dodany tutaj dziennik bez konta (np. dziecka) mogą prowadzić wszyscy, a jego właściciel może go później przejąć przy zakładaniu konta.</p>
       <form onsubmit="addTeamMember(event)" class="flex flex-wrap gap-2">
         <label for="newMemberNameInput" class="sr-only">Imię lub pseudonim towarzysza</label>
-        <input type="text" id="newMemberNameInput" required maxlength="40" placeholder="Imię lub pseudonim towarzysza (np. Ania, Marek)..." class="field flex-1 min-w-[200px]" />
+        <input type="text" id="newMemberNameInput" required maxlength="40" placeholder="Imię lub pseudonim (np. Ania)" class="field flex-1 min-w-[180px]" />
         <label for="newMemberColorInput" class="sr-only">Kolor awatara</label>
-        <input type="color" id="newMemberColorInput" value="#10b981" class="w-11 h-11 bg-slate-950 border border-slate-800 rounded-xl p-1 cursor-pointer" title="Wybierz kolor awatara" />
-        <button type="submit" class="btn btn-primary">+ Dodaj do ekipy</button>
+        <input type="color" id="newMemberColorInput" value="#C9D66B" class="color-input" title="Wybierz kolor awatara" />
+        <button type="submit" class="btn btn-primary">Dodaj do ekipy</button>
       </form>
-      <div id="teamMembersContainer" class="space-y-3"></div>
-      <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-        <section class="bg-slate-950/60 border border-slate-800 rounded-xl p-4 space-y-3" aria-labelledby="rankTitle">
-          <div class="flex flex-wrap items-center justify-between gap-2">
-            <h3 id="rankTitle" class="text-sm font-bold text-slate-50">Ranking ekipy</h3>
-            <label for="rankMetric" class="sr-only">Ranking według</label>
-            <select id="rankMetric" class="field field-sm" onchange="renderRanking()">
-              <option value="peaks">Szczyty</option><option value="km">Kilometry</option><option value="asc">Przewyższenie</option><option value="high">Najwyższy szczyt</option>
-            </select>
-          </div>
-          <ol id="rankList" class="space-y-2"></ol>
-          <p class="text-xs text-slate-400">Kilometry i przewyższenie liczone z zapisanych treningów.</p>
-        </section>
-        <section class="bg-slate-950/60 border border-slate-800 rounded-xl p-4 space-y-3" aria-labelledby="goalTitleH">
-          <h3 id="goalTitleH" class="text-sm font-bold text-slate-50">Wspólne cele</h3>
-          <div id="goalList" class="space-y-3"></div>
-          <form onsubmit="addGoal(event)" class="grid grid-cols-1 sm:grid-cols-2 gap-2">
-            <div class="sm:col-span-2"><label for="goalTitle" class="lbl">Nazwa (opcjonalnie)</label><input id="goalTitle" maxlength="80" class="field" placeholder="np. Sudety razem" /></div>
-            <div><label for="goalScope" class="lbl">Zakres</label><select id="goalScope" class="field"><option value="Sudety">Wszystkie Sudety</option><option value="Karpaty">Wszystkie Karpaty</option><option value="all">Cała Korona</option></select></div>
-            <div><label for="goalDeadline" class="lbl">Termin</label><input id="goalDeadline" type="date" class="field" /></div>
-            <div class="sm:col-span-2 flex justify-end"><button type="submit" class="btn btn-primary">+ Dodaj cel</button></div>
-          </form>
-        </section>
+    </section>
+    <section class="card-box space-y-3" aria-labelledby="goalTitleH">
+      <h2 id="goalTitleH" class="sec-title">Wspólne cele</h2>
+      <div id="goalList" class="space-y-3"></div>
+      <form onsubmit="addGoal(event)" class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+        <div class="sm:col-span-2"><label for="goalTitle" class="lbl">Nazwa (opcjonalnie)</label><input id="goalTitle" maxlength="80" class="field" placeholder="np. Sudety razem" /></div>
+        <div><label for="goalScope" class="lbl">Zakres</label><select id="goalScope" class="field"><option value="Sudety">Wszystkie Sudety</option><option value="Karpaty">Wszystkie Karpaty</option><option value="all">Cała Korona</option></select></div>
+        <div><label for="goalDeadline" class="lbl">Termin</label><input id="goalDeadline" type="date" class="field" /></div>
+        <div class="sm:col-span-2 flex justify-end"><button type="submit" class="btn btn-secondary">Dodaj cel</button></div>
+      </form>
+    </section>
+    <section class="team-sec" aria-labelledby="matrixTitle">
+      <div class="flex flex-wrap items-baseline justify-between gap-2">
+        <h2 id="matrixTitle" class="eyebrow">Wspólny przegląd <span data-total>28</span> szczytów</h2>
+        <span id="teamJointSummaryLabel" class="peak-note-sm"></span>
       </div>
-      <div class="bg-slate-950/60 border border-slate-800 rounded-xl p-4 space-y-2">
-        <div class="flex flex-wrap items-center justify-between gap-2">
-          <h3 class="text-xs font-bold uppercase tracking-wider text-slate-400">Wspólny przegląd <span data-total>28</span> szczytów w ekipie</h3>
-          <span id="teamJointSummaryLabel" class="text-xs text-emerald-400 font-semibold"></span>
-        </div>
-        <div id="teamPeaksMatrix" class="max-h-64 overflow-y-auto divide-y divide-slate-800/70 text-xs"></div>
-      </div>
-    </div>
+      <div id="teamPeaksMatrix" class="matrix"></div>
+    </section>
   </section>
 </main>
 </div>

@@ -225,30 +225,24 @@ function renderTeamModalContent() {
     const isCurrent = u.id === appState.activeUserId;
     const color = safeColor(u.color);
     const row = document.createElement('div');
-    row.className = `p-3.5 rounded-xl border ${isCurrent ? 'bg-slate-800/80 border-emerald-500/50' : 'bg-slate-950/60 border-slate-800'} flex flex-wrap items-center justify-between gap-3`;
+    row.className = 'member-row' + (isCurrent ? ' member-on' : '');
+    const mineTag = appState.account && u.id === appState.account.userId ? 'Ty' : (appState.claimed.has(u.id) ? '' : 'bez konta');
     const left = document.createElement('div');
-    left.className = 'flex items-center gap-3 min-w-[200px]';
+    left.className = 'member-id';
     left.innerHTML = `
-      <div class="w-9 h-9 rounded-full flex items-center justify-center font-bold text-sm shrink-0" style="background:${color};color:${inkOn(color)}" aria-hidden="true">${escapeHtml(u.name.slice(0, 2).toUpperCase())}</div>
-      <div>
-        <div class="flex items-center gap-2">
-          <strong class="text-sm text-slate-50">${escapeHtml(u.name)}</strong>
-          ${isCurrent ? '<span class="text-xs px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 font-semibold">Widoczny</span>' : ''}
-          ${appState.account && u.id === appState.account.userId ? '<span class="text-xs px-2 py-0.5 rounded-full bg-sky-500/15 text-sky-300 font-semibold">Ty</span>' : (appState.claimed.has(u.id) ? '' : '<span class="text-xs px-2 py-0.5 rounded-full bg-slate-800 text-slate-300">bez konta</span>')}
-        </div>
-        <span class="text-xs text-slate-400">Zdobyto: <strong class="text-slate-200">${donePeaks.length}/${PEAK_COUNT}</strong> (${pct}%) • ${getRankTitle(donePeaks.length)}</span>
-      </div>`;
-    const mid = document.createElement('div');
-    mid.className = 'flex-1 min-w-[140px] max-w-xs';
-    mid.innerHTML = `<div class="w-full h-2 bg-slate-800 rounded-full overflow-hidden"><div class="h-full rounded-full transition-all" style="width:${pct}%; background:${color}"></div></div>`;
+      <span class="rank-av" style="background:${color};color:${inkOn(color)}" aria-hidden="true">${escapeHtml(u.name.slice(0, 1).toUpperCase())}</span>
+      <span class="min-w-0"><strong>${escapeHtml(u.name)}</strong>
+        <span class="member-meta">${[isCurrent ? 'oglądany dziennik' : '', mineTag, `${donePeaks.length} / ${PEAK_COUNT}`, getRankTitle(donePeaks.length)].filter(Boolean).map(escapeHtml).join(' · ')}</span></span>`;
+    const mid = document.createElement('span');
+    mid.className = 'hidden';
     const actions = document.createElement('div');
-    actions.className = 'flex items-center gap-1.5';
-    const mk = (txt, cls, fn, label) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'px-3 py-2 min-h-[44px] rounded-lg text-xs font-semibold ' + cls; b.textContent = txt; b.setAttribute('aria-label', label); b.onclick = fn; actions.appendChild(b); };
-    if (!isCurrent) mk('Przełącz', 'bg-slate-800 hover:bg-slate-700 text-emerald-400 border border-slate-700', () => switchUserFromTeamModal(u.id), `Przełącz dziennik na ${u.name}`);
+    actions.className = 'member-acts';
+    const mk = (txt, cls, fn, label) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'member-btn ' + cls; b.textContent = txt; b.setAttribute('aria-label', label); b.onclick = fn; actions.appendChild(b); };
+    if (!isCurrent) mk('Przełącz', 'member-main', () => switchUserFromTeamModal(u.id), `Przełącz dziennik na ${u.name}`);
     const mine = appState.account && u.id === appState.account.userId;
-    if (canEditUser(u.id)) mk('Zmień nazwę', 'text-slate-300 hover:bg-slate-800', () => renameUser(u.id), `Zmień nazwę dziennika ${u.name}`);
-    if (isAdmin() && appState.claimed.has(u.id) && !mine) mk('Nowe hasło', 'text-amber-400 hover:bg-amber-500/10', () => adminResetPassword(u.id), `Ustaw nowe hasło dla ${u.name}`);
-    if (!mine && appState.users.length > 1 && (isAdmin() || !appState.claimed.has(u.id))) mk('Usuń', 'text-rose-400 hover:bg-rose-500/10', () => deleteTeamMember(u.id), `Usuń dziennik ${u.name}`);
+    if (canEditUser(u.id)) mk('Zmień nazwę', '', () => renameUser(u.id), `Zmień nazwę dziennika ${u.name}`);
+    if (isAdmin() && appState.claimed.has(u.id) && !mine) mk('Nowe hasło', '', () => adminResetPassword(u.id), `Ustaw nowe hasło dla ${u.name}`);
+    if (!mine && appState.users.length > 1 && (isAdmin() || !appState.claimed.has(u.id))) mk('Usuń', 'member-danger', () => deleteTeamMember(u.id), `Usuń dziennik ${u.name}`);
     row.appendChild(left); row.appendChild(mid); row.appendChild(actions);
     container.appendChild(row);
   });
@@ -260,11 +254,11 @@ function renderTeamModalContent() {
     const conquerors = appState.users.filter(u => getRecord(u.id, peak.id).completed);
     if (conquerors.length === appState.users.length) allTogetherCount++;
     const item = document.createElement('div');
-    item.className = 'py-2 px-1 flex items-center justify-between gap-2';
+    item.className = 'matrix-row';
     const badges = conquerors.length
-      ? conquerors.map(u => `<span class="px-2 py-0.5 rounded-full text-xs font-bold" style="background:${safeColor(u.color)};color:${inkOn(u.color)}">${escapeHtml(u.name)}</span>`).join('')
-      : '<span class="text-slate-400">Nikt jeszcze nie zdobył</span>';
-    item.innerHTML = `<div><strong class="text-slate-200">${escapeHtml(peak.name)}</strong><span class="text-slate-400 ml-1">(${peak.height} m • ${escapeHtml(peak.range)})</span></div><div class="flex flex-wrap gap-1 justify-end">${badges}</div>`;
+      ? conquerors.map(u => `<span class="matrix-tag" style="background:${safeColor(u.color)};color:${inkOn(u.color)}">${escapeHtml(u.name)}</span>`).join('')
+      : '<span class="matrix-none">nikt</span>';
+    item.innerHTML = `<div class="min-w-0"><strong>${escapeHtml(peak.name)}</strong><span class="matrix-sub">${peak.height} m · ${escapeHtml(peak.range)}</span></div><div class="matrix-tags">${badges}</div>`;
     matrix.appendChild(item);
   });
   renderTeamExtras();

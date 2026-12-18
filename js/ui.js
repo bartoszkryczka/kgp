@@ -139,28 +139,41 @@ function renderPlanView() {
   const box = $('planList');
   if (!box) return;
   const uid = appState.activeUserId;
+  const pair = $('planPair');
+  pair.classList.toggle('hidden', !canEditUser(uid) || ['kowadlo', 'rudawiec'].some(id => getPeakStatus(getRecord(uid, id)) !== 'todo'));
   const today = todayLocalISO();
   const list = KGP_PEAKS.map(p => ({ p, r: getRecord(uid, p.id) })).filter(x => !x.r.completed && getPeakStatus(x.r) === 'planned')
     .sort((a, b) => (a.r.plan.date || '9999').localeCompare(b.r.plan.date || '9999'));
   box.innerHTML = '';
   const my = ++planToken;
   if (!list.length) {
-    box.innerHTML = '<p class="empty-box">Nic jeszcze nie zaplanowano. Otwórz kartę szczytu i ustaw datę albo skorzystaj z planera poniżej.</p>';
+    box.innerHTML = '<p class="card-dashed empty-box">Nic jeszcze nie zaplanowano. Otwórz kartę szczytu i ustaw datę albo skorzystaj z planera poniżej.</p>';
     return;
   }
-  list.forEach(({ p, r }) => {
+  list.forEach(({ p, r }, i) => {
     const b = document.createElement('button');
-    b.type = 'button'; b.className = 'plan-row';
     const d = r.plan.date;
     const past = d && d < today;
+    const hero = i === 0;
+    b.type = 'button'; b.className = hero ? 'hero-card plan-hero' : 'plan-row';
     const items = packItems(p, r.plan, null).length;
     const packed = Array.isArray(r.plan.packed) ? r.plan.packed.length : 0;
-    b.innerHTML = `<span class="plan-date ${d ? '' : 'nodate'}">${d ? `${d.slice(8, 10)}<small>${MONTHS_SHORT[+d.slice(5, 7) - 1]}</small>` : 'bez daty'}</span>
-      <span class="plan-body"><strong>${escapeHtml(p.name)} <span>· ${p.height} m</span></strong>
-      <span>${past ? '<span class="text-amber-400 font-semibold">termin minął</span> · ' : ''}${escapeHtml(r.plan.start || p.range)} · spakowane ${Math.min(packed, items)}/${items}</span>
-      <span class="plan-wx"></span></span>`;
+    const comp = (r.companions || []).map(id => (appState.users.find(x => x.id === id) || {}).name).filter(Boolean);
+    const sub = `${past ? 'termin minął · ' : ''}${escapeHtml(r.plan.start || p.range)} · ${p.height} m${comp.length ? ' · z: ' + escapeHtml(comp.join(', ')) : ''} · spakowane ${Math.min(packed, items)}/${items}`;
+    const chip = d ? `<strong>${+d.slice(8, 10)}</strong>${MONTHS_SHORT[+d.slice(5, 7) - 1]}` : 'bez daty';
+    if (hero) {
+      const cover = framePhotoFor(uid, p.id);
+      b.innerHTML = `${sceneSvg(p)}${cover ? '<img alt="" class="frame-photo frame-wait" />' : ''}<span class="hero-shade"></span>
+        <span class="hero-top"><span class="hero-tag">Najbliższe wyjście</span><span class="date-chip ${d ? '' : 'nodate'}">${chip}</span></span>
+        <span class="hero-bottom"><span class="min-w-0"><span class="hero-name">${escapeHtml(p.name)}</span><span class="hero-sub">${sub}</span><span class="hero-sub plan-wx"></span></span></span>`;
+      if (cover) loadThumb(cover.id).then(src => { const im = b.querySelector('img'); if (src && im && my === planToken) { im.src = src; im.classList.remove('frame-wait'); } });
+    } else {
+      b.innerHTML = `<span class="plan-date ${d ? '' : 'nodate'}">${chip}</span>
+        <span class="plan-body"><strong>${escapeHtml(p.name)}</strong><span>${sub}</span><span class="plan-wx"></span></span><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>`;
+    }
     b.setAttribute('aria-label', `${p.name}, ${d ? formatDatePL(d) : 'bez daty'} – otwórz kartę szczytu`);
     b.onclick = () => openPeakModal(p.id, b);
+    if (i === 1) { const h = document.createElement('p'); h.className = 'eyebrow plan-more'; h.textContent = 'Zaplanowane'; box.appendChild(h); }
     box.appendChild(b);
     if (d && !past) getWeather(p, d).then(w => { const s = b.querySelector('.plan-wx'); if (s && my === planToken) s.innerHTML = weatherInline(w); });
   });
@@ -520,3 +533,5 @@ function refreshModalChrome() {
     renderModalActions(rec);
   }, 30);
 }
+
+function planPair() { openPeakModal('kowadlo', $('planPairBtn')); switchModalTab('route'); setTimeout(() => $('planDateInput').focus(), 50); }
