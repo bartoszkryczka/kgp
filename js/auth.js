@@ -93,7 +93,7 @@ async function loadDiariesForRegister() {
     const sel = $('claimSelect');
     sel.innerHTML = '';
     const add = (v, t) => { const o = document.createElement('option'); o.value = v; o.textContent = t; sel.appendChild(o); };
-    add('', '➕ Nowy dziennik');
+    add('', '+ Nowy dziennik');
     registerDiaries.forEach(d => add(d.id, `To ja: ${d.name}`));
     $('claimBox').classList.toggle('hidden', registerDiaries.length === 0);
     $('registerDetails').classList.remove('hidden');

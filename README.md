@@ -17,8 +17,10 @@ Dane ekipy są zapisywane na Dysku Google przez skrypt Google Apps Script.
 | `js/peak.js` | karta szczytu, plan, trening GPX, zdjęcia, kopia zapasowa |
 | `js/features.js` | pogoda, zgłoszenie KGP, planer, ślady, historia, odznaki, cele, lista do zabrania, kalendarz, udostępnianie, „Jestem na szczycie” |
 | `js/ui.js` | nawigacja, ekran startowy, akcje karty szczytu, import treningów |
+| `js/scene.js` | rysowane profile gór (SVG), grupy pasm, przełącznik „Zdjęcia” |
 | `js/auth.js` | logowanie, konto |
 | `js/main.js` | uruchomienie |
+| `fonts/` | czcionki Anton i Outfit (licencja OFL), dołączone lokalnie – działają bez internetu |
 | `sw.js`, `manifest.webmanifest`, ikony | instalacja na telefonie i praca bez internetu |
 | `backend/Code.gs` | serwer (Google Apps Script) – **nie** jest publikowany jako strona, wklejasz go w edytorze Apps Script |
 | `tests/` | testy |

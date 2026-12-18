@@ -321,7 +321,7 @@ async function runPlanner(e) {
     return region === 'all' || String(p.region || '').startsWith(region);
   });
   const out = $('plResults');
-  if (!cands.length) { out.innerHTML = '<p class="text-sm text-slate-300">W tym rejonie nie ma już szczytów do zdobycia. 🎉</p>'; plannerTrips = []; return; }
+  if (!cands.length) { out.innerHTML = '<p class="text-sm text-slate-300">W tym rejonie nie ma już szczytów do zdobycia.</p>'; plannerTrips = []; return; }
   const trips = cands.map(seed => buildTrip(seed, cands, D, H, maxKm, home));
   trips.sort((a, b) => b.count - a.count || (a.homeKm + a.inter) - (b.homeKm + b.inter));
   const seen = new Set();
@@ -539,7 +539,7 @@ function checkNewBadges() {
   try { localStorage.setItem(key, JSON.stringify(earned.map(b => b.id))); } catch (_) {  }
   if (!Array.isArray(prev)) return;
   const fresh = earned.filter(b => !prev.includes(b.id));
-  if (fresh.length) setTimeout(() => showToast(`🏅 Nowa odznaka: ${fresh.map(b => b.icon + ' ' + b.name).join(', ')}`), 400);
+  if (fresh.length) setTimeout(() => showToast(`Nowa odznaka: ${fresh.map(b => b.icon + ' ' + b.name).join(', ')}`), 400);
 }
 
 function switchAchTabBase(t) {
@@ -798,7 +798,7 @@ async function renderPackList() {
   const packed = new Set(Array.isArray(rec.plan.packed) ? rec.plan.packed : []);
   const done = items.filter(i => packed.has(i.id)).length;
   const ro = !canEditUser(uid);
-  box.innerHTML = `<div class="flex items-center justify-between gap-2 mb-2"><h3 class="text-sm font-bold text-slate-50">🎒 Lista do zabrania</h3>
+  box.innerHTML = `<div class="flex items-center justify-between gap-2 mb-2"><h3 class="text-sm font-bold text-slate-50">Lista do zabrania</h3>
     <span class="text-xs text-slate-300" aria-live="polite">${done}/${items.length} spakowane</span></div>
     <p class="text-xs text-slate-400 mb-2">Dopasowana do szczytu, pory roku${w && !w.error && !w.tooFar && !w.past ? ' i prognozy' : ''}.</p>`;
   const ul = document.createElement('ul');
